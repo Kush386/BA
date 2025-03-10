@@ -3,6 +3,8 @@
 !/data/rohdaten/.gitkeep
 /data/verarbeitete_daten/*
 !/data/verarbeitete_daten/.gitkeep
+/data/temporaere_daten/*
+!/data/temporaere_daten/.gitkeep
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

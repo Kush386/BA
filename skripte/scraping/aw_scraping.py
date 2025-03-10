@@ -8,6 +8,7 @@ import pandas as pd
 import time
 import os
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from utils import create_date_folder, plz_einlesen
 
 
 def init_selenium():
@@ -19,29 +20,6 @@ def init_selenium():
     return driver
 
 
-def accept_cookies_if_visible(driver):
-    """Versucht, das OneTrust-Cookie-Banner wegzuklicken (nur einmal nötig)."""
-    try:
-        accept_button = WebDriverWait(driver, 5).until(
-            EC.element_to_be_clickable((By.ID, "onetrust-accept-btn-handler"))
-        )
-        accept_button.click()
-        print("Cookies akzeptiert.")
-    except (NoSuchElementException, TimeoutException):
-        pass  # Wenn kein Banner da ist, nichts tun
-
-
-def plz_einlesen(dateipfad, spaltenname='PLZ'):
-    """Liest die PLZ-Liste aus der CSV-Datei, sortiert sie und gibt sie als Liste zurück."""
-    try:
-        df = pd.read_csv(dateipfad, delimiter=';', dtype={spaltenname: str})
-        plz_liste = sorted(df[spaltenname].unique().tolist())  # Sortieren der PLZ-Liste
-        return plz_liste
-    except Exception as e:
-        print(f"Fehler beim Einlesen der Datei {dateipfad}: {e}")
-        return []
-
-
 def scrape_wohnungen_fuer_plz(driver, plz):
     """Scraped Wohnungen für eine bestimmte PLZ und gibt eine Liste der Ergebnisse zurück."""
     url = f'https://www.alle-immobilien.ch/de/mieten/wohnung/in-{plz}/'
@@ -49,7 +27,11 @@ def scrape_wohnungen_fuer_plz(driver, plz):
 
     try:
         driver.get(url)
-        time.sleep(2)  # Warten, bis die Seite geladen ist
+
+        # Dynamisch warten, bis mindestens ein Inserat geladen ist
+        WebDriverWait(driver, 10).until(
+            EC.presence_of_all_elements_located((By.CLASS_NAME, "search-results__list__item"))
+        )
 
         while True:
             # Warte auf Inserate
@@ -140,25 +122,26 @@ def extrahiere_daten_aus_anzeige(container):
     return immobilie
 
 
-def scrape_und_dynamisch_speichern(plz_dateipfad, output_datei='wohnungen.csv'):
-    """Liest PLZs ein, scraped für jede PLZ Wohnungen und speichert sie dynamisch nach jeder PLZ."""
-    plz_liste = plz_einlesen(plz_dateipfad)
-    gespeicherte_plz = set()
+def scrape_und_dynamisch_speichern(plz_liste, output_filename='wohnungen.csv'):
+    # Erstelle bzw. erhalte den Ordnerpfad für das heutige Datum
+    date_folder = create_date_folder()  
+    output_datei = os.path.join(date_folder, output_filename)
 
-    # Prüfe, ob Datei existiert
+    # Prüfe, ob die CSV-Datei bereits existiert
     if os.path.exists(output_datei):
         try:
             df = pd.read_csv(output_datei, dtype={'PLZ': str})
-            gespeicherte_plz = set(df['PLZ'].unique())  # Set mit bereits verarbeiteten PLZ
+            gespeicherte_plz = set(df['PLZ'].unique())
         except Exception as e:
             print(f"Fehler beim Einlesen der bestehenden Datei {output_datei}: {e}")
 
-    # Datei mit Header nur erstellen, falls sie noch nicht existiert
+    # Falls die Datei noch nicht existiert, erstelle sie mit Header
     if not os.path.exists(output_datei):
-        pd.DataFrame(columns=['Titel', 'Preis', 'Adresse', 'PLZ', 'Fläche', 'Zimmer', 'Link']).to_csv(output_datei, index=False, encoding='utf-8')
+        pd.DataFrame(columns=['Titel', 'Preis', 'Adresse', 'PLZ', 'Fläche', 'Zimmer', 'Link'])\
+          .to_csv(output_datei, index=False, encoding='utf-8')
 
     driver = init_selenium()  # Initialisiere den Browser nur einmal
-    accept_cookies_if_visible(driver)  # Cookies nur einmal akzeptieren
+
 
     for plz in plz_liste:
         if plz in gespeicherte_plz:
@@ -182,5 +165,11 @@ def scrape_und_dynamisch_speichern(plz_dateipfad, output_datei='wohnungen.csv'):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
+    # Daher navigiere zwei Ebenen hoch (zur Projektwurzel) und dann in data/externe_daten
+    csv_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'externe_daten', 'swisstopo_ortschaftenverzeichnis_plz.csv'))
+    
+    # zu scrapende PLZ Liste einlesen
+    plz_liste = plz_einlesen(csv_path)
+
     # Starte das Scraping mit dynamischem Speichern
-    scrape_und_dynamisch_speichern('swisstopo_ortschaftenverzeichnis_plz.csv')
+    scrape_und_dynamisch_speichern(plz_liste)
