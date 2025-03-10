@@ -1,0 +1,48 @@
+# Description: This file contains the environment configuration for the project.
+
+# Instructions using make:
+# run `make create_environment` to create the environment
+# activate the environment via `conda activate smartcity`
+# run `make requirements` to update the requirements
+
+# Instructions using conda:
+# run `conda env create -f environment.yml` to create the environment
+
+name: SmartCity
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.10 # some libraries might work only with Python 3.10
+  - ipython     # interactive shell
+  - ipykernel   # to use the environment in Jupyter
+  - pip         # to install packages from PyPI
+  - matplotlib  # plotting
+  - numpy       # numerical computation
+  - scipy       # scientific computing
+  - pandas      # data manipulation
+  - pyarrow     # for parquet and feather file formats
+  - mkdocs      # documentation
+  - pendulum    # datetime manipulation
+
+  - sqlalchemy  # for PostgreSQL
+  - psycopg2    # for PostgreSQL
+
+  - bokeh     # interactive plots
+  - selenium  # export Bokeh plots as png
+
+  - python-dotenv # load environment variables
+
+  - black   # code formatter
+  - flake8  # linter
+  - isort   # import sorter
+  
+  - typer   # CLI
+  - loguru  # logging
+  - tqdm    # progress bar
+  - ipywidgets # interactive widgets (progress bar in notebooks)
+  
+
+  - pip:
+    - -e .  # install the package in the current directory
