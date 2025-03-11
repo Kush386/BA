@@ -9,42 +9,43 @@ import time
 import os
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from utils import create_date_folder, plz_einlesen
+import config
 
 
 def init_selenium():
-    """Initialisiert den Selenium WebDriver (nur einmal)."""
+    """Initialisiert den Selenium WebDriver unter Verwendung der in config.py definierten Optionen."""
     options = uc.ChromeOptions()
-    options.add_argument("--disable-blink-features")
-    options.add_argument("--disable-blink-features=AutomationControlled")
+    for opt in config.CHROME_OPTIONS:
+        options.add_argument(opt)
     driver = uc.Chrome(options=options)
     return driver
 
 
 def scrape_wohnungen_fuer_plz(driver, plz):
     """Scraped Wohnungen für eine bestimmte PLZ und gibt eine Liste der Ergebnisse zurück."""
-    url = f'https://www.alle-immobilien.ch/de/mieten/wohnung/in-{plz}/'
+    url = config.BASE_URL.format(plz=plz)
     immobilien_liste = []
 
     try:
         driver.get(url)
 
         # Dynamisch warten, bis mindestens ein Inserat geladen ist
-        WebDriverWait(driver, 10).until(
-            EC.presence_of_all_elements_located((By.CLASS_NAME, "search-results__list__item"))
+        WebDriverWait(driver, config.SELENIUM_WAIT_TIMEOUT).until(
+            EC.presence_of_all_elements_located((By.CLASS_NAME, config.SELECTORS["listing_item"]))
         )
 
         while True:
             # Warte auf Inserate
             try:
-                WebDriverWait(driver, 10).until(
-                    EC.presence_of_all_elements_located((By.CLASS_NAME, "search-results__list__item"))
+                WebDriverWait(driver, config.SELENIUM_WAIT_TIMEOUT).until(
+                    EC.presence_of_all_elements_located((By.CLASS_NAME, config.SELECTORS["listing_item"]))
                 )
             except TimeoutException:
                 print(f"Keine Inserate für PLZ {plz} gefunden.")
                 break
 
             # Inserate extrahieren
-            anzeige_liste = driver.find_elements(By.CLASS_NAME, "search-results__list__item")
+            anzeige_liste = driver.find_elements(By.CLASS_NAME, config.SELECTORS["listing_item"])
 
             for anzeige in anzeige_liste:
                 immobilie = extrahiere_daten_aus_anzeige(anzeige)
@@ -53,9 +54,9 @@ def scrape_wohnungen_fuer_plz(driver, plz):
 
             # Prüfen, ob es eine nächste Seite gibt
             try:
-                next_button = driver.find_element(By.XPATH, "//a[contains(@class, 'pagination__item--next')]")
+                next_button = driver.find_element(By.XPATH, config.SELECTORS["next_button"])
                 driver.execute_script("arguments[0].click();", next_button)  # Workaround für Intercepted Clicks
-                time.sleep(2)  # Ladezeit abwarten
+                time.sleep(config.PAGE_LOAD_SLEEP_TIME)  # Ladezeit abwarten
             except NoSuchElementException:
                 break  # Keine nächste Seite mehr
 
@@ -70,21 +71,21 @@ def extrahiere_daten_aus_anzeige(container):
 
     try:
         # Titel extrahieren
-        titel = container.find_element(By.CLASS_NAME, 'search-results__list__item__meta__title')
+        titel = container.find_element(By.CLASS_NAME, config.SELECTORS["title"])
         immobilie['Titel'] = titel.text.strip()
     except:
         immobilie['Titel'] = "Titel nicht verfügbar"
 
     try:
         # Preis extrahieren
-        preis = container.find_element(By.CLASS_NAME, 'price-tag__amount')
+        preis = container.find_element(By.CLASS_NAME, config.SELECTORS["price"])
         immobilie['Preis'] = preis.text.strip()
     except:
         immobilie['Preis'] = "Preis nicht verfügbar"
 
     try:
         # Adresse & PLZ extrahieren
-        adresse_element = container.find_element(By.CLASS_NAME, 'tag__address')
+        adresse_element = container.find_element(By.CLASS_NAME, config.SELECTORS["address"])
         adresse_text = adresse_element.text.strip()
 
         # Entferne das "Adresse"-Präfix und formatiere richtig
@@ -101,14 +102,14 @@ def extrahiere_daten_aus_anzeige(container):
 
     try:
         # Fläche extrahieren
-        flaeche_element = container.find_element(By.XPATH, ".//div[contains(@class, 'tag-holder') and span[text()='Fläche']]")
+        flaeche_element = container.find_element(By.XPATH, config.SELECTORS["area_xpath"])
         immobilie['Fläche'] = flaeche_element.text.replace("Fläche", "").strip()
     except:
         immobilie['Fläche'] = "Fläche nicht verfügbar"
 
     try:
         # Zimmeranzahl extrahieren
-        zimmer_element = container.find_element(By.XPATH, ".//div[contains(@class, 'tag-holder') and span[text()='Zimmer']]")
+        zimmer_element = container.find_element(By.XPATH, config.SELECTORS["rooms_xpath"])
         immobilie['Zimmer'] = zimmer_element.text.replace("Zimmer", "").strip()
     except:
         immobilie['Zimmer'] = "Zimmeranzahl nicht verfügbar"
@@ -122,10 +123,13 @@ def extrahiere_daten_aus_anzeige(container):
     return immobilie
 
 
-def scrape_und_dynamisch_speichern(plz_liste, output_filename='wohnungen.csv'):
+def scrape_und_dynamisch_speichern(plz_liste, output_filename = config.OUTPUT_CSV_PATH):
     # Erstelle bzw. erhalte den Ordnerpfad für das heutige Datum
     date_folder = create_date_folder()  
     output_datei = os.path.join(date_folder, output_filename)
+
+    # Initialisiere gespeicherte_plz als leere Menge
+    gespeicherte_plz = set()
 
     # Prüfe, ob die CSV-Datei bereits existiert
     if os.path.exists(output_datei):
@@ -165,11 +169,8 @@ def scrape_und_dynamisch_speichern(plz_liste, output_filename='wohnungen.csv'):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
-    # Daher navigiere zwei Ebenen hoch (zur Projektwurzel) und dann in data/externe_daten
-    csv_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'externe_daten', 'swisstopo_ortschaftenverzeichnis_plz.csv'))
-    
     # zu scrapende PLZ Liste einlesen
-    plz_liste = plz_einlesen(csv_path)
+    plz_liste = plz_einlesen(config.PLZ_CSV_PATH)
 
     # Starte das Scraping mit dynamischem Speichern
     scrape_und_dynamisch_speichern(plz_liste)
