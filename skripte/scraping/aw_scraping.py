@@ -1,13 +1,14 @@
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.by import By
+from selenium_stealth import stealth
+from selenium.common.exceptions import NoSuchElementException, TimeoutException
 import undetected_chromedriver as uc
 import logging
 import re
 import pandas as pd
 import time
 import os
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
 from utils import create_date_folder, plz_einlesen
 import config
 
@@ -18,7 +19,29 @@ def init_selenium():
     for opt in config.CHROME_OPTIONS:
         options.add_argument(opt)
     driver = uc.Chrome(options=options)
+    
+    # Anwenden von selenium-stealth, um Fingerabdrücke zu verschleiern
+    stealth(driver,
+            languages=["de-DE", "de"],
+            vendor="Google Inc.",
+            platform="Win32",
+            webgl_vendor="Intel Inc.",
+            renderer="Intel Iris OpenGL Engine",
+            fix_hairline=True)
+    
     return driver
+
+
+def reset_driver(driver):
+    # Alle Cookies löschen
+    driver.delete_all_cookies()
+    # Cache leeren (Chrome-spezifisch über CDP)
+    try:
+        driver.execute_cdp_cmd('Network.clearBrowserCache', {})
+    except Exception as e:
+        print("Fehler beim Leeren des Browser-Caches:", e)
+    # Local Storage und Session Storage leeren
+    driver.execute_script("window.localStorage.clear(); window.sessionStorage.clear();")
 
 
 def scrape_wohnungen_fuer_plz(driver, plz):
@@ -36,6 +59,7 @@ def scrape_wohnungen_fuer_plz(driver, plz):
 
         while True:
             # Warte auf Inserate
+            time.sleep(2)
             try:
                 WebDriverWait(driver, config.SELENIUM_WAIT_TIMEOUT).until(
                     EC.presence_of_all_elements_located((By.CLASS_NAME, config.SELECTORS["listing_item"]))
@@ -144,25 +168,25 @@ def scrape_und_dynamisch_speichern(plz_liste, output_filename = config.OUTPUT_CS
         pd.DataFrame(columns=['Titel', 'Preis', 'Adresse', 'PLZ', 'Fläche', 'Zimmer', 'Link'])\
           .to_csv(output_datei, index=False, encoding='utf-8')
 
-    driver = init_selenium()  # Initialisiere den Browser nur einmal
+    # Entferne alle bereits gespeicherten PLZs aus der plz_liste
+    plz_liste = [plz for plz in plz_liste if plz not in gespeicherte_plz]
 
-
-    for plz in plz_liste:
-        if plz in gespeicherte_plz:
-            print(f"PLZ {plz} wurde bereits verarbeitet. Überspringe...")
-            continue
+    driver = init_selenium()  # Initialisiere den Browser
+    
+    for plz in plz_liste:        
 
         print(f"Scrape Wohnungen für PLZ: {plz}")
         wohnungen = scrape_wohnungen_fuer_plz(driver, plz)
-
+        
         if wohnungen:
             df_neu = pd.DataFrame(wohnungen)
             df_neu.to_csv(output_datei, mode='a', header=False, index=False, encoding='utf-8')
             print(f"PLZ {plz} gespeichert: {len(wohnungen)} Wohnungen gefunden.")
 
         gespeicherte_plz.add(plz)
+        reset_driver(driver)
 
-    driver.quit()  # Browser erst am Ende schließen
+
     print("Alle PLZ verarbeitet. Scraping abgeschlossen.")
 
 
