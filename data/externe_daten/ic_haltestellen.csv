@@ -1,0 +1,93 @@
+verbindung,haltestelle
+IC1,Genève-Aéroport
+IC1,Genève
+IC1,Renens VD
+IC1,Lausanne
+IC1,Fribourg/Freiburg
+IC1,Bern
+IC1,Zürich HB
+IC1,Zürich Oerlikon
+IC1,Zürich Flughafen
+IC1,Winterthur
+IC1,Wil SG
+IC1,Uzwil
+IC1,Flawil
+IC1,Gossau SG
+IC1,St. Gallen
+IC2,Zürich HB
+IC2,Zug
+IC2,Arth-Goldau
+IC2,Altdorf UR
+IC2,Bellinzona
+IC2,Lugano
+IC3,Basel SBB
+IC3,Zürich HB
+IC3,Sargans
+IC3,Landquart
+IC3,Chur
+IC4,Zürich HB
+IC4,Schaffhausen
+IC5,Lausanne
+IC5,Renens VD
+IC5,Yverdon-les-Bains
+IC5,Neuchâtel
+IC5,Biel/Bienne
+IC5,Solothurn
+IC5,Olten
+IC5,Aarau
+IC5,Zürich HB
+IC5,Zürich Flughafen
+IC5,Winterthur
+IC5,St. Gallen
+IC5,Rorschach
+IC6,Basel SBB
+IC6,Liestal
+IC6,Olten
+IC6,Bern
+IC6,Thun
+IC6,Spiez
+IC6,Visp
+IC6,Brig
+IC8,Romanshorn
+IC8,Amriswil
+IC8,Weinfelden
+IC8,Frauenfeld
+IC8,Winterthur
+IC8,Zürich Flughafen
+IC8,Zürich HB
+IC8,Bern
+IC8,Thun
+IC8,Spiez
+IC8,Visp
+IC8,Brig
+IC21,Basel SBB
+IC21,Olten
+IC21,Luzern
+IC21,Arth-Goldau
+IC21,Bellinzona
+IC21,Lugano
+IC51,Biel/Bienne
+IC51,Grenchen Nord
+IC51,Moutier
+IC51,Delémont
+IC51,Laufen
+IC51,Basel SBB
+IC61,Basel SBB
+IC61,Olten
+IC61,Bern
+IC61,Thun
+IC61,Spiez
+IC61,Interlaken West
+IC61,Interlaken Ost
+IC81,Interlaken Ost
+IC81,Interlaken West
+IC81,Spiez
+IC81,Thun
+IC81,Bern
+IC81,Zürich HB
+IC81,Zürich Flughafen
+IC81,Winterthur
+IC81,Frauenfeld
+IC81,Weinfelden
+IC81,Amriswil
+IC81,Romanshorn
