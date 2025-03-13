@@ -1,6 +1,7 @@
 import os
 import datetime
 import pandas as pd
+import config
 
 
 def create_date_folder():
@@ -12,12 +13,8 @@ def create_date_folder():
     # Heutiges Datum im Format YYYY-MM-DD
     today = datetime.date.today().strftime("%Y-%m-%d")
     
-    # Bestimme den Basisordner relativ zu diesem File:
-    # utils.py liegt in skripte/scraping, also gehen wir zwei Ebenen nach oben, um zum Projektstamm zu gelangen.
-    base_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'rohdaten', 'immobilien'))
-    
     # Erstelle den Pfad des Zielordners mit dem heutigen Datum
-    date_folder_path = os.path.join(base_dir, today)
+    date_folder_path = os.path.join(config.ROH_DATEN_PATH, today)
     
     # Prüfe, ob der Ordner bereits existiert. Falls nicht, erstelle ihn.
     if not os.path.exists(date_folder_path):
@@ -42,6 +39,7 @@ def plz_einlesen(dateipfad, spaltenname='PLZ'):
 
 if __name__ == "__main__":
     create_date_folder()
-    csv_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'externe_daten', 'swisstopo_ortschaftenverzeichnis_plz.csv'))
-    plz_liste = plz_einlesen(csv_path)
-    print(plz_liste)
+
+    # testen ob die Funktion korrekt die Liste einliest
+    # plz_liste = plz_einlesen(config.PLZ_CSV_PATH)
+    # print(plz_liste)
