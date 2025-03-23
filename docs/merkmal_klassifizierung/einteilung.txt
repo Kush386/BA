@@ -1,0 +1,69 @@
+Nicht verwenden:
+"ende" 
+"egid"
+"bfs_nr"
+"start"
+"datenquelle"
+"link"
+
+A Wohnungsmerkmale:
+"preis"
+"fläche"
+"zimmeranzahl"
+"preis_pro_m2"
+"anzahl_geschosse"
+"anzahl_wohnungen"
+"bauperiode"
+"wärmeerzeuger_heizung"
+"wärmeerzeuger_warmwasser"
+--> Anzahl Stockwerke pro Wohnung
+
+B Gemeindemerkmale:
+"durchschnittliche_haushaltsgrösse_in_personen"
+"gesamtfläche_in_km2"
+"siedlungsfläche_in_prozent"
+"landwirtschafts_fläche_in_prozent"
+"wald_und_gehölze_in_prozent"
+"unproduktive_fläche_in_prozent"
+"leerwohnungs_ziffer"
+"neu_gebaute_wohnungen_pro_1000_einwohner"
+"steuerfuss_total"
+"anzahl_einwohner"
+"einwohner_veränderung_in_prozent_2010_zu_2019"
+"bevölkerungsdichte_pro_km2"
+"ausländer_in_prozent"
+"alter_0_19_jahre_in_prozent"
+"alter_20_64_jahre_in_prozent"
+"alter_65_jahre_und_mehr_in_prozent"
+"anzahl_privathaushalte"
+"typologie_3"
+"typologie_9"
+"typologie_25"
+"kanton"
+"bezirksname"
+"plz"
+"gemeindename"
+
+C Individuelle Umgebungsmerkmale:
+"nächste_öv_haltestelle"
+"nächste_schule"
+"distanz_öv_haltestelle_m"
+"distanz_schule_m"
+"reisezeit_ic"
+"frequenz_ic"
+"strasse"
+"hausnr"
+"longitude_4326"
+"latitude_4326"
+"koordinaten_geom"
+--> Autobahneinfahrt
+
+D
+evtl. Bild von oben
+
+
+Infos:
+Sonnenbestrahlung
+Bild ohne Info mitgeben
+Spital
+Schule Uni
