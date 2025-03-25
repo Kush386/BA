@@ -4,6 +4,7 @@ from selenium.webdriver.common.by import By
 from selenium_stealth import stealth
 from selenium.common.exceptions import NoSuchElementException, TimeoutException
 import undetected_chromedriver as uc
+from pyvirtualdisplay import Display
 import logging
 import re
 import pandas as pd
@@ -192,6 +193,10 @@ def scrape_und_dynamisch_speichern(plz_liste, output_filename = config.OUTPUT_CS
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+    display = Display(visible=0, size=(1920,1080))
+    display.start()
+
 
     # zu scrapende PLZ Liste einlesen
     plz_liste = plz_einlesen(config.PLZ_CSV_PATH)
