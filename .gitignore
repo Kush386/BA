@@ -1,8 +1,6 @@
 # Data
 /data/rohdaten/*
 !/data/rohdaten/.gitkeep
-/data/verarbeitete_daten/*
-!/data/verarbeitete_daten/.gitkeep
 /data/temporaere_daten/*
 !/data/temporaere_daten/.gitkeep
 
