@@ -250,7 +250,7 @@ def main():
     # Pfad zur Ergebnisdatei
     output_file_path = os.path.join(
         os.path.dirname(__file__),
-        "../../data/bereinigte_daten/oev_anbindung.xlsx"
+        "../../data/externe_daten/oev_anbindung.xlsx"
     )
 
     # Set für bereits verarbeitete stop_names
