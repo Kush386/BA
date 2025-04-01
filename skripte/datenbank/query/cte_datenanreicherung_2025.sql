@@ -1,5 +1,10 @@
--- Prozedur create_immo_angereichert erstellen
-CREATE OR REPLACE PROCEDURE create_immo_angereichert()
+-- Sequence für Surrogate_id erstellen
+CREATE SEQUENCE immo_angereichert_seq START 25928;
+-- Sequence zurücksetzen (nicht ohne Grund ausführen)
+ALTER SEQUENCE immo_angereichert_seq RESTART WITH 25928;
+
+-- Prozedur create_immo_angereichert_2025 erstellen
+CREATE OR REPLACE PROCEDURE create_immo_angereichert_2025()
 LANGUAGE plpgsql
 AS $$
 DECLARE
@@ -7,7 +12,7 @@ DECLARE
     sql_query TEXT;
     prefix TEXT;
     common_sql TEXT;
-    first_iteration BOOLEAN := true;
+    create_table BOOLEAN := true;
 BEGIN
     /*
       Gemeinsamer SQL-Code: Mit allen WITH-Klauseln und dem SELECT-Teil, 
@@ -87,15 +92,14 @@ BEGIN
                 END AS bauperiode,
                 row_number() OVER (ORDER BY a.start) as rn
             FROM 
-                archiv.archiv_immo_mieten_wohnung a
+                public.alle_immo_2025 a
             LEFT JOIN 
                 public.housing_stat b 
                   ON a.plz = b.DPLZ4
                  AND a.strasse = b.STRNAME
                  AND a.hausnr = b.DEINR
-            WHERE 
-                a.start < '2024-05-15'
-				AND a.plz = %L
+            WHERE
+				a.plz = %L
                 AND a.fläche IS NOT NULL AND a.fläche <> 'NaN'
                 AND a.preis IS NOT NULL AND a.preis <> 'NaN'
                 AND a.zimmer IS NOT NULL AND a.zimmer <> 'NaN'
@@ -200,6 +204,21 @@ BEGIN
             ORDER BY 
                 cd.link, cd.koordinaten_geom <-> c.cord
         ),
+	    ic_duration AS (
+        	SELECT 
+		        b.stop_name,
+		        b.next_haltestelle AS nächste_ic_haltestelle,
+	        CASE
+	            WHEN b.duration_avg = 'wenige minuten fussweg' THEN '0'
+	            ELSE b.duration_avg
+	        END AS fahrzeit_ic_haltestelle_min,
+	        CASE
+	            WHEN b.frequenz = 'jederzeit' THEN '0'
+	            ELSE b.frequenz
+	        END AS öv_frequenz_zu_ic_min
+	    	FROM 
+	        public.oev_anbindung b
+        ),
 		distinct_highway AS (
 		  SELECT DISTINCT ON (name)
 		         name,
@@ -257,6 +276,7 @@ BEGIN
             ORDER BY cd.link, ST_Distance(cd.koordinaten_geom::geography, fl.geom::geography)
         )
         SELECT
+			nextval('immo_angereichert_seq') AS surrogate_id,
             ROUND(preis::NUMERIC / NULLIF(fläche, 0), 2) AS preis_pro_m2,
             cd.preis,
             cd.fläche,
@@ -297,6 +317,9 @@ BEGIN
             st.steuerfuss_total,
             LOWER(ns.nächste_öv_haltestelle) AS nächste_öv_haltestelle,
             ns.distanz_öv_haltestelle_m,
+			LOWER(ic.nächste_ic_haltestelle) AS nächste_ic_haltestelle, 
+			ic.fahrzeit_ic_haltestelle_min, 
+			ic.öv_frequenz_zu_ic_min,
             LOWER(sch.nächste_schule) AS nächste_schule,
             sch.distanz_schule_m,
 			LOWER(hi.nächster_autobahnknotenpunkt) AS nächster_autobahnknotenpunkt,
@@ -306,7 +329,11 @@ BEGIN
             cd.egid,
             cd.bfs_nr,
             LOWER(cd.link) AS link,
-            'alle_immo' AS datenquelle,
+            CASE 
+			  WHEN EXTRACT(YEAR FROM cd.start) = 2024 THEN 'alle_immo_2024'
+			  WHEN EXTRACT(YEAR FROM cd.start) = 2025 THEN 'alle_immo_2025'
+			  ELSE 'sonstige'
+			END AS datenquelle,
             cd.start,
             cd.ende
         FROM 
@@ -323,6 +350,9 @@ BEGIN
         LEFT JOIN 
             nearest_stops ns 
               ON cd.link = ns.immo_link
+		LEFT JOIN
+			ic_duration ic
+			  ON LOWER(ns.nächste_öv_haltestelle) = ic.stop_name
 	    LEFT JOIN 
             nearest_highway hi 
               ON cd.link = hi.immo_link
@@ -336,14 +366,13 @@ BEGIN
     -- Über alle PLZ iterieren, die in den Quelldaten vorkommen
     FOR rec IN
         SELECT DISTINCT a.plz AS plz
-        FROM archiv.archiv_immo_mieten_wohnung a
+        FROM public.alle_immo_2025 a
         JOIN public.housing_stat b
           ON a.plz = b.DPLZ4
          AND a.strasse = b.STRNAME
          AND a.hausnr = b.DEINR
-        WHERE a.start < '2024-05-15'
-	      AND plz IN (6017, 6048, 9500)
-          AND a.fläche IS NOT NULL AND a.fläche <> 'NaN'
+        WHERE
+          a.fläche IS NOT NULL AND a.fläche <> 'NaN'
           AND a.preis IS NOT NULL AND a.preis <> 'NaN'
           AND a.zimmer IS NOT NULL AND a.zimmer <> 'NaN'
           AND a.strasse IS NOT NULL AND a.strasse <> 'NaN'
@@ -356,11 +385,11 @@ BEGIN
           AND b.GANZWHG IS NOT NULL
           AND b.gbaup IN ('8011','8012','8013','8014','8015','8016','8017','8018','8019','8020','8021','8022','8023')
     LOOP
-        IF first_iteration THEN
-            sql_query := 'CREATE TABLE immo_angereichert AS ' || format(common_sql, rec.plz);
-            first_iteration := false;
+        IF create_table THEN
+            sql_query := 'CREATE TABLE immo_angereichert_2025 AS ' || format(common_sql, rec.plz);
+            create_table := false;
         ELSE
-            sql_query := 'INSERT INTO immo_angereichert ' || format(common_sql, rec.plz);
+            sql_query := 'INSERT INTO immo_angereichert_2025 ' || format(common_sql, rec.plz);
         END IF;
         
         EXECUTE sql_query;
@@ -371,15 +400,12 @@ END;
 $$;
 
 
-
-
 -- Prozedur ausführen
-CALL create_immo_angereichert();
+CALL create_immo_angereichert_2025();
 
 
-drop table immo_angereichert
+-- Tabelle anzeigen und prüfen
+select * from immo_angereichert_2025;
 
--- Tabelle prüfen
-select * from immo_angereichert
-
+drop table immo_angereichert_2025
 
