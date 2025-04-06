@@ -1,0 +1,51 @@
+{
+  "Wohnungsmerkmale": {
+    "preis": "Mietpreis CHF",
+	"preis_pro_m2": "Miete/m² [CHF]",
+    "fläche": "Wohnfläche [m²]",
+    "zimmeranzahl": "Zimmer",
+	"bauperiode": "Bauperiode",
+    "anzahl_geschosse": "Stockwerke",
+    "anzahl_wohnungen": "Wohnungen im Gebäude",
+    "wärmeerzeuger_heizung": "Heizung",
+    "wärmeerzeuger_warmwasser": "Warmwasser"
+  },
+  "Gemeindemerkmale": {
+    "durchschnittliche_haushaltsgrösse_in_personen": "Durchschnittliche Personen pro Haushalt",
+    "gesamtfläche_in_km2": "Gesamtfläche [km²]",
+    "siedlungsfläche_in_prozent": "Siedlungsfläche [%]",
+    "landwirtschafts_fläche_in_prozent": "Landwirtschaftsfläche [%]",
+    "wald_und_gehölze_in_prozent": "Waldfläche [%]",
+    "unproduktive_fläche_in_prozent": "unproduktive Fläche [%]",
+    "leerwohnungs_ziffer": "Leerwohnungsziffer [%]",
+    "neu_gebaute_wohnungen_pro_1000_einwohner": "Neubau Wohnungen pro 1000 Einwohner im Jahr",
+    "steuerfuss_total": "Steuerfuss",
+    "anzahl_einwohner": "Einwohneranzahl",
+    "einwohner_veränderung_in_prozent_2010_zu_2019": "Einwohnerzahl Veränderung 2010-2019 [%]",
+    "bevölkerungsdichte_pro_km2": "Einwohner pro km²",
+    "ausländer_in_prozent": "Ausländeranteil [%]",
+    "alter_0_19_jahre_in_prozent": "Bevölkerungsanteil 0–19 Jahren [%]",
+    "alter_20_64_jahre_in_prozent": "Bevölkerungsanteil 20–64 Jahren [%]",
+    "alter_65_jahre_und_mehr_in_prozent": "Bevölkerungsanteil ab 65 Jahren [%]",
+    "anzahl_privathaushalte": "Privathaushalte",
+    "typologie_3": "Gemeindetyp [3]",
+    "typologie_9": "Gemeindetyp [9]",
+    "typologie_25": "Gemeindetyp [25]",
+    "kanton": "Kanton",
+    "bezirksname": "Bezirk",
+    "plz": "PLZ",
+    "gemeindename": "Gemeinde"
+  },
+  "Individuelle_Umgebungsmerkmale": {
+    "strasse": "Strasse",
+    "hausnr": "Hausnummer",
+    "longitude_4326": "Longitude [WGS84]",
+    "latitude_4326": "Latitude [WGS84]"
+	"fahrzeit_ic_haltestelle_min": "Fahrzeit zum nächsten IC [min]",
+	"öv_frequenz_zu_ic_min": "Frequenz der Anbindungen zum nächsten IC [min]",
+	"distanz_see_m": "Distanz See [m]",
+	"distanz_autobahnknotenpunkt_m": "Distanz Autobahneinfahrt [m]",
+	"distanz_öv_haltestelle_m": "Distanz ÖV [m]",
+    "distanz_schule_m": "Distanz Schule [m]"
+  }
+}
