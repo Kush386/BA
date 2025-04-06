@@ -1,0 +1,276 @@
+################################################################################
+# 1) Pakete laden und Seed setzen
+################################################################################
+
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(corrplot)
+library(DataExplorer)
+library(sf)
+library(rnaturalearth)
+library(rnaturalearthdata)
+
+set.seed(420)
+
+################################################################################
+# 2) Datensatz einlesen
+################################################################################
+
+immo <- read.csv("../../data/vorläufige_daten/alle_immo_angereichert.csv")
+
+################################################################################
+# 3) Erster Überblick über den Datensatz
+################################################################################
+
+# Dimensionen: Anzahl Zeilen (Observations) und Spalten (Variablen)
+dim(immo)
+
+# Struktur: Datentypen und Beispielwerte pro Spalte
+str(immo)
+
+# Erste Zeilen
+head(immo)
+
+# Überblick über sämtliche Spaltennamen
+names(immo)
+
+# Basisstatistiken für jede Variable
+summary(immo)
+
+################################################################################
+# 4) Umwandlung der Datentypen
+################################################################################
+
+# Hilfsfunktion zur Umwandlung in numerisch, wenn möglich
+convert_to_numeric_if_possible <- function(x) {
+  if (is.character(x)) {
+    x_num <- suppressWarnings(as.numeric(x))
+    if (sum(!is.na(x_num)) / length(x_num) > 0.9) {
+      return(x_num)
+    } else {
+      return(x)
+    }
+  } else {
+    return(x)
+  }
+}
+
+# Wende die Umwandlung auf alle Spalten an
+immo <- as.data.frame(lapply(immo, convert_to_numeric_if_possible))
+
+# Datumsvariablen als Date klassifizieren 
+immo$start <- as.Date(immo$start, format = "%Y-%m-%d")
+immo$ende  <- as.Date(immo$ende,  format = "%Y-%m-%d")
+
+# Kontrolliere die neuen Typen
+str(immo)
+
+################################################################################
+# 5) Fehlende Werte (Missing Values) untersuchen
+################################################################################
+
+# Anzahl fehlender Werte pro Variable (Ausgangslage)
+colSums(is.na(immo))
+# Visualisiert
+plot_missing(immo)
+
+# Records mit nicht gewollten NA-Werten löschen
+cols_check <- setdiff(names(immo), c("hausnr", "ende"))
+immo <- immo[complete.cases(immo[, cols_check]), ]
+
+# Anzahl fehlender Werte pro Variable (Bereinigt) --> 439 Records entfernt
+colSums(is.na(immo))
+# Visualisiert
+plot_missing(immo)
+
+################################################################################
+# 6) Duplikatsprüfung und Entfernung
+################################################################################
+
+# Vektor mit den Spalten, die zur Duplikatsprüfung herangezogen werden sollen
+cols_to_check <- c("preis", "fläche", "zimmeranzahl", "latitude_4326", "longitude_4326")
+
+# Erstelle einen logischen Vektor, der TRUE für alle Zeilen enthält, die ein Duplikat in der Kombination aufweisen.
+duplicate_rows <- duplicated(immo[, cols_to_check]) | duplicated(immo[, cols_to_check], fromLast = TRUE)
+
+# Erhalte alle Zeilen, die Duplikate darstellen
+duplicates <- immo[duplicate_rows, ]
+
+# Sortiere die Duplikate so, dass die gleichen Werte in den Spalten nebeneinander stehen.
+duplicates <- duplicates[do.call(order, duplicates[, cols_to_check]), ]
+
+# Ausgabe der Duplikate
+print(duplicates)
+
+# Entferne alle Duplikate: Behalte jeweils nur die erste Zeile jeder Gruppe
+immo <- immo[!duplicated(immo[, cols_to_check]), ]
+
+################################################################################
+# 7) Extremwerte entfernen (Falschangeben in den gescrapten Inseraten)
+################################################################################
+
+# Preis
+immo <- immo[immo$preis < 12000, ]
+immo <- immo[immo$preis > 300, ]
+
+# Fläche
+immo <- immo[immo$fläche < 500, ]
+immo <- immo[immo$fläche > 12, ]
+
+# Preis pro Quadratmeter
+immo <- immo[immo$preis_pro_m2 > 6, ]
+immo <- immo[immo$preis_pro_m2 < 120, ]
+
+# Zimmeranzahl
+immo <- immo[immo$zimmeranzahl > 0, ]
+immo <- immo[immo$zimmeranzahl < 10, ]
+
+################################################################################
+# 8) Univariate Analysen
+################################################################################
+
+# Schweizerkarte Anzahl Immobilien pro Kanton
+# 1. Zähle, wie viele Immobilien pro Kanton vorhanden sind
+kanton_counts <- immo %>%
+  group_by(kanton) %>%
+  summarise(count = n())
+
+# Konvertiere die Kantons-Kürzel in Grossbuchstaben, da in den Shapefiles meist z. B. "ZH" stehen
+kanton_counts$kanton <- toupper(kanton_counts$kanton)
+
+# 2. Lade die Schweizer Kantonsgrenzen via rnaturalearth
+swiss_cantons <- ne_states(country = "Switzerland", returnclass = "sf")
+
+# 3. Führe die Daten zusammen: 
+#    Hier wird davon ausgegangen, dass in swiss_cantons die Kantonskürzel in der Spalte "postal" stehen.
+swiss_cantons <- merge(swiss_cantons, kanton_counts, by.x = "postal", by.y = "kanton", all.x = TRUE)
+
+# 4. Erstelle den Plot: Die Füllfarbe (fill) bestimmt die Anzahl (count) der Immobilien.
+ggplot(swiss_cantons) +
+  geom_sf(aes(fill = count)) +
+  scale_fill_viridis_c(option = "plasma", na.value = "grey90") +
+  labs(fill = "Anzahl") +  # Kein Titel hier
+  theme_minimal() +
+  theme(
+    plot.title = element_blank(),    # entfernt den Titel
+    axis.title = element_blank(),    # entfernt Achsentitel
+    axis.text = element_blank(),     # entfernt Achsenbeschriftungen
+    axis.ticks = element_blank(),    # entfernt Achsenstriche
+    panel.grid = element_blank()     # entfernt Rasterlinien
+  )
+
+################################################################################
+# 7) Bivariate Analysen
+################################################################################
+
+# Preis im Jahr 2024 und 2025
+# Filtere die Daten und benenne die Gruppen um
+filtered_immo <- immo %>%
+  filter(datenquelle %in% c("alle_immo_2024", "alle_immo_2025")) %>%
+  mutate(jahr = ifelse(datenquelle == "alle_immo_2024", "2024", "2025"))
+
+# Berechne Median und Mittelwert pro Jahr (NA-Werte ausgeschlossen)
+stats <- filtered_immo %>%
+  group_by(jahr) %>%
+  summarise(
+    median = median(preis_pro_m2, na.rm = TRUE),
+    mean   = mean(preis_pro_m2, na.rm = TRUE)
+  )
+
+# Erstelle das Histogramm mit verbesserter Formatierung
+ggplot(filtered_immo, aes(x = preis_pro_m2, fill = jahr)) +
+  geom_histogram(alpha = 0.7, position = "identity", bins = 30, color = "black") +
+  facet_wrap(~ jahr, scales = "free_y") +
+  geom_text(
+    data = stats,
+    mapping = aes(
+      x = Inf, y = Inf,
+      label = paste("Median:", round(median, 2), "\nMean:", round(mean, 2))
+    ),
+    hjust = 1.1, vjust = 1.1,
+    color = "black",
+    size = 4,
+    fontface = "bold",
+    inherit.aes = FALSE
+  ) +
+  theme_minimal(base_size = 14) +
+  labs(x = "Preis pro Quadratmeter", y = "Anzahl") +
+  theme(legend.position = "none")
+
+################################################################################
+# 8) Korrelation zwischen numerischen Variablen
+################################################################################
+
+# Unerwünschte Spalten ausschliessen und nur numerische Spalten wählen
+immo_num <- immo %>%
+  select(-surrogate_id, -hausnr, -plz, -longitude_4326, -latitude_4326, -egid, -bfs_nr) %>%
+  select_if(is.numeric) %>%
+  na.omit()  # Entfernt Zeilen mit fehlenden Werten
+
+# Korrelationsmatrix berechnen
+cor_matrix <- cor(immo_num)
+
+# Setze die Grafikparameter so, dass keine Ränder angezeigt werden
+par(mar = c(0, 0, 0, 0))
+
+# Korrelationsmatrix mit corrplot visualisieren, ohne Titel
+corrplot(cor_matrix, method = "circle", type = "lower",
+         tl.cex = 0.7, tl.col = "black",
+         mar = c(0, 0, 0, 0))
+
+################################################################################
+# 9) Gruppierte Auswertungen
+################################################################################
+
+# Gruppierung und Berechnung des Medians für preis_pro_m2 nach typologie_9
+immo_median <- immo %>%
+  group_by(typologie_9) %>%
+  summarise(
+    median_preis_pro_m2 = median(preis_pro_m2, na.rm = TRUE),
+    count = n()
+  ) %>%
+  arrange(desc(median_preis_pro_m2))
+
+# Visualisierung: Balkendiagramm des Medians
+ggplot(immo_median, aes(x = reorder(typologie_9, median_preis_pro_m2), y = median_preis_pro_m2)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +  # Labels werden so besser lesbar
+  labs(x = "Typologie", 
+       y = "Median Preis pro Quadratmeter")
+
+################################################################################
+# 10) Train-Test-Split
+################################################################################
+
+# 1000 er Split
+# Erstelle die neue Spalte und setze standardmäßig "train"
+immo$split_1000 <- "train"
+# Wähle zufällig 1000 Zeilen aus dem Dataframe
+test_indices <- sample(1:nrow(immo), 1000, replace = FALSE)
+# Setze in den ausgewählten Zeilen den Wert "test"
+immo$split_1000[test_indices] <- "test"
+# Überprüfe die Verteilung der Werte in der neuen Spalte
+table(immo$split_1000)
+
+# 100 er Split
+# Setze den Seed für Reproduzierbarkeit (optional)
+set.seed(456)
+
+# Erstelle die neue Spalte split_100 und setze standardmäßig "train"
+immo$split_100 <- "train"
+# Ermittle alle Zeilen, in denen split_1000 bereits "test" ist
+test_indices_split_1000 <- which(immo$split_1000 == "test")
+# Wähle zufällig 100 Zeilen aus den "test"-Zeilen von split_1000
+random_test_indices <- sample(test_indices_split_1000, 100, replace = FALSE)
+# Setze in den ausgewählten Zeilen den Wert "test" in split_100
+immo$split_100[random_test_indices] <- "test"
+# Überprüfe die Verteilung der Werte in split_100
+table(immo$split_100)
+
+################################################################################
+# 11) Datensatz abspeichern
+################################################################################
+
+# Speichern des Dataframes als CSV mit Zeilennamen
+write.csv(immo, file = "../../data/bereinigte_daten/immobilien/alle_immo_angereichert.csv", row.names = TRUE)
