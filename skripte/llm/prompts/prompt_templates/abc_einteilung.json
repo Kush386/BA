@@ -1,0 +1,49 @@
+{
+  "Wohnungsmerkmale": {
+    "preis": "Mietpreis in CHF",
+    "fläche": "Wohnfläche in Quadratmetern",
+    "zimmeranzahl": "Anzahl Zimmer",
+    "preis_pro_m2": "Mietpreis pro Quadratmeter Wohnfläche in CHF",
+    "anzahl_geschosse": "Anzahl der Stockwerke des Gebäudes",
+    "anzahl_wohnungen": "Gesamtanzahl der Wohnungen im Gebäude",
+    "bauperiode": "Bauperiode der Immobilie",
+    "wärmeerzeuger_heizung": "Art der Wärmeerzeugung (Heizung)",
+    "wärmeerzeuger_warmwasser": "Art der Wärmeerzeugers (Warmwasser)"
+  },
+  "Gemeindemerkmale": {
+    "durchschnittliche_haushaltsgrösse_in_personen": "Durchschnittliche Anzahl Personen pro Haushalt",
+    "gesamtfläche_in_km2": "Gesamtfläche in Quadratkilometern",
+    "siedlungsfläche_in_prozent": "Siedlungsfläche in Prozent",
+    "landwirtschafts_fläche_in_prozent": "Landwirtschaftlich genutzte Fläche in Prozent",
+    "wald_und_gehölze_in_prozent": "Wald- und Gehölzflächen in Prozent",
+    "unproduktive_fläche_in_prozent": "Anteil unproduktiver Fläche in Prozent",
+    "leerwohnungs_ziffer": "Anteil leerstehender Wohnungen in Prozent",
+    "neu_gebaute_wohnungen_pro_1000_einwohner": "Anzahl neu gebauter Wohnungen pro 1000 Einwohner im Jahr",
+    "steuerfuss_total": "Gesamter Steuerfuss",
+    "anzahl_einwohner": "Gesamtanzahl der Einwohner",
+    "einwohner_veränderung_in_prozent_2010_zu_2019": "Veränderung der Einwohnerzahl von 2010 bis 2019 in Prozent",
+    "bevölkerungsdichte_pro_km2": "Einwohner pro Quadratkilometer",
+    "ausländer_in_prozent": "Ausländeranteil in Prozent",
+    "alter_0_19_jahre_in_prozent": "Bevölkerungsanteil im Alter von 0–19 Jahren in Prozent",
+    "alter_20_64_jahre_in_prozent": "Bevölkerungsanteil im Alter von 20–64 Jahren in Prozent",
+    "alter_65_jahre_und_mehr_in_prozent": "Bevölkerungsanteil ab 65 Jahren in Prozent",
+    "anzahl_privathaushalte": "Anzahl privater Haushalte",
+    "typologie_3": "Gemeindetyp nach BFS-Typologie mit 3 Kategorien",
+    "typologie_9": "Gemeindetyp nach BFS-Typologie mit 9 Kategorien",
+    "typologie_25": "Gemeindetyp nach BFS-Typologie mit 25 Kategorien",
+    "kanton": "Kanton",
+    "bezirksname": "Bezirk",
+    "plz": "Postleitzahl",
+    "gemeindename": "Gemeindename"
+  },
+  "Individuelle_Umgebungsmerkmale": {
+    "nächste_öv_haltestelle": "Name der nächstgelegenen ÖV-Haltestelle",
+    "nächste_schule": "Name der nächstgelegenen Schule",
+    "distanz_öv_haltestelle_m": "Distanz zur nächsten ÖV-Haltestelle in Metern",
+    "distanz_schule_m": "Distanz zur nächsten Schule in Metern",
+    "strasse": "Straßenname",
+    "hausnr": "Hausnummer",
+    "longitude_4326": "Geografische Länge im WGS 84-Koordinatensystem",
+    "latitude_4326": "Geografische Breite im WGS 84-Koordinatensystem"
+  }
+}

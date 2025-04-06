@@ -1,0 +1,52 @@
+# config.yaml
+
+# -----------------------------------------------------------------------------------------------------
+# PFADE
+# -----------------------------------------------------------------------------------------------------
+data:
+  bereinigt: "data/bereinigte_daten/wohnungen.csv"
+
+prompts:
+  abc_einteilung: "skripte/llm/prompts/prompt_templates/abc_einteilung.json"
+  abc_json: "skripte/llm/prompts/prompt_templates/abc_wohnungen.json"
+
+env: .env
+# -----------------------------------------------------------------------------------------------------
+# LLM KONFIGURATIONEN
+# -----------------------------------------------------------------------------------------------------
+models:
+  - name: "llama3-8b-8192"         # Small model
+  - name: "llama3-70b-8192"        # Medium model
+  - name: "llama-3.3-70b-versatile" # Large model
+
+llm_settings:
+  temperature: 0.0
+  top_p: 1.0
+  max_tokens: 10
+  stop: ["\n"]
+  seed: 386
+
+# -----------------------------------------------------------------------------------------------------
+# AKTIVES MODELL & ALLGEMEINE EINSTELLUNGEN
+# -----------------------------------------------------------------------------------------------------
+prompt_templates:
+  einleitung: |
+    Schätze die monatliche Miete in CHF für folgende Wohnung. Gib nur die Zahl zurück.
+
+settings:
+  sleep_interval: 2    # Zeit in Sekunden, die zwischen den Aufrufen gewartet wird
+  prompt_version: a  # Hier kannst du a, ab, ac oder abc wählen
+
+runs:
+  run_test: 5
+  run_100: 100
+  run_1000: 1000
+  run_all: 10000
+
+active_experiment: run_test
+# -----------------------------------------------------------------------------------------------------
+# OUTPUT PFAD KONFIGURATION
+# -----------------------------------------------------------------------------------------------------
+output:
+  response_path: "data/immobilienschätzungen/llm/"
+  logging_path: "skripte/llm/logging/"
