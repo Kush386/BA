@@ -273,4 +273,4 @@ table(immo$split_100)
 ################################################################################
 
 # Speichern des Dataframes als CSV mit Zeilennamen
-write.csv(immo, file = "../../data/bereinigte_daten/immobilien/alle_immo_angereichert.csv", row.names = TRUE)
+write.csv(immo, file = "../../data/bereinigte_daten/immobilien/alle_immo_angereichert.csv", row.names = FALSE)
