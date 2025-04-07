@@ -41,10 +41,10 @@ X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
 
 # 7. Hyperparameter-Optimierung mittels GridSearchCV
 param_grid = {
-    'max_depth': [5, 7],
-    'learning_rate': [0.1, 0.15],
-    'n_estimators': [250, 275],
-    'reg_lambda': [2, 2.5]
+    'max_depth': [7],
+    'learning_rate': [0.1],
+    'n_estimators': [500],
+    'reg_lambda': [1.5, 2]
 }
 
 grid_search = GridSearchCV(
