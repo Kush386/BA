@@ -9,30 +9,15 @@
         "wärmeerzeuger_warmwasser": "Warmwasser"
     },
     "Gemeindemerkmale": {
-        "durchschnittliche_haushaltsgrösse_in_personen": "Durchschnittliche Personen pro Haushalt",
-        "gesamtfläche_in_km2": "Gesamtfläche [km²]",
-        "siedlungsfläche_in_prozent": "Siedlungsfläche [%]",
-        "landwirtschafts_fläche_in_prozent": "Landwirtschaftsfläche [%]",
-        "wald_und_gehölze_in_prozent": "Waldfläche [%]",
-        "unproduktive_fläche_in_prozent": "unproduktive Fläche [%]",
         "leerwohnungs_ziffer": "Leerwohnungsziffer [%]",
-        "neu_gebaute_wohnungen_pro_1000_einwohner": "Neubau Wohnungen pro 1000 Einwohner im Jahr",
         "steuerfuss_total": "Steuerfuss",
         "anzahl_einwohner": "Einwohneranzahl",
         "einwohner_veränderung_in_prozent_2010_zu_2019": "Einwohnerzahl Veränderung 2010-2019 [%]",
         "bevölkerungsdichte_pro_km2": "Einwohner pro km²",
         "ausländer_in_prozent": "Ausländeranteil [%]",
-        "alter_0_19_jahre_in_prozent": "Bevölkerungsanteil 0–19 Jahren [%]",
         "alter_20_64_jahre_in_prozent": "Bevölkerungsanteil 20–64 Jahren [%]",
-        "alter_65_jahre_und_mehr_in_prozent": "Bevölkerungsanteil ab 65 Jahren [%]",
-        "anzahl_privathaushalte": "Privathaushalte",
-        "typologie_3": "Gemeindetyp [3]",
         "typologie_9": "Gemeindetyp [9]",
-        "typologie_25": "Gemeindetyp [25]",
-        "kanton": "Kanton",
-        "bezirksname": "Bezirk",
-        "plz": "PLZ",
-        "gemeindename": "Gemeinde"
+        "kanton": "Kanton"
     },
     "Individuelle_Umgebungsmerkmale": {
         "longitude_4326": "Longitude [WGS84]",

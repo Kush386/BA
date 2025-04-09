@@ -17,13 +17,10 @@ JSON_ENCODING = "utf-8"
 FEATURE_CATEGORIES = ["Wohnungsmerkmale", "Gemeindemerkmale", "Individuelle_Umgebungsmerkmale"]
 
 # Variablen, die nicht als erklärende Variablen verwendet werden dürfen
-EXCLUDE_FEATURES_MANUEL = [
-    "preis", "preis_pro_m2", "plz", "bezirksname", "typologie_3", "typologie_25",
-    "strasse", "hausnr", "gemeindename", "longitude_4326", "latitude_4326", 
-    "anzahl_privathaushalte", "wald_und_gehölze_in_prozent", "landwirtschafts_fläche_in_prozent",
-    "neu_gebaute_wohnungen_pro_1000_einwohner", "gesamtfläche_in_km2", "unproduktive_fläche_in_prozent",
-    "durchschnittliche_haushaltsgrösse_in_personen", "alter_0_19_jahre_in_prozent", "alter_65_jahre_und_mehr_in_prozent",
-    "einwohner_veränderung_in_prozent_2010_zu_2019", "anzahl_geschosse", "distanz_schule_m"
-]
-
-EXCLUDE_FEATURES = ["preis", "preis_pro_m2", "strasse", "hausnr"]
+EXCLUDE_FEATURES = ["preis", "preis_pro_m2", "strasse", "hausnr", "plz", "gemeindename", "bezirksname",
+                    "typologie_3", "typologie_25", "anzahl_privathaushalte",
+                    "alter_65_jahre_und_mehr_in_prozent", "alter_0_19_jahre_in_prozent", "siedlungsfläche_in_prozent",
+                    "landwirtschafts_fläche_in_prozent", "neu_gebaute_wohnungen_pro_1000_einwohner",
+                    "wald_und_gehölze_in_prozent", "unproduktive_fläche_in_prozent", "gesamtfläche_in_km2"
+                    "einwohner_veränderung_in_prozent_2010_zu_2019", "durchschnittliche_haushaltsgrösse_in_personen",
+                    "gesamtfläche_in_km2"]

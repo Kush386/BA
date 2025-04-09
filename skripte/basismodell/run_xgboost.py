@@ -5,8 +5,10 @@ import matplotlib.pyplot as plt
 import config
 import shap
 import numpy as np
+import optuna
+
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import GridSearchCV
+from sklearn.model_selection import KFold, cross_val_score
 
 # 1. Daten einlesen (mit expliziter Encoding-Angabe)
 data = pd.read_csv(config.CSV_PATH, encoding=config.CSV_ENCODING)
@@ -19,9 +21,9 @@ for category in config.FEATURE_CATEGORIES:
     feature_list.extend([var for var in meta[category].keys() if var not in config.EXCLUDE_FEATURES])
 print("Verwendete Feature-Spalten:", feature_list)
 
-# 3. Splitte die Daten in Training und Test anhand der Spalte 'split_1000'
-train_data = data[data["split_1000"] == "train"]
-test_data = data[data["split_1000"] == "test"]
+# 3. Splitte die Daten in Training und Test anhand der Spalte 'split_5000'
+train_data = data[data["split_5000"] == "train"]
+test_data = data[data["split_5000"] == "test"]
 
 # 4. Erstelle Feature-DataFrames und Zielvariablen für Training und Test
 X_train_orig = train_data[feature_list]
@@ -39,29 +41,40 @@ X_test = pd.get_dummies(X_test_orig)
 # Sicherstellen, dass Testdaten dieselben Spalten wie Trainingsdaten haben
 X_test = X_test.reindex(columns=X_train.columns, fill_value=0)
 
-# 7. Hyperparameter-Optimierung mittels GridSearchCV
-param_grid = {
-    'max_depth': [7],
-    'learning_rate': [0.1],
-    'n_estimators': [500],
-    'reg_lambda': [1.5, 2]
-}
+# 7. Hyperparameter-Optimierung mittels Optuna
+def objective(trial, X, y) -> float:
+    # Definition des Hyperparameter-Raums
+    param = {
+        "n_estimators": trial.suggest_int("n_estimators", 800, 1200, step=100),
+        "max_depth": trial.suggest_int("max_depth", 7, 10),
+        "learning_rate": trial.suggest_float("learning_rate", 1e-3, 0.3, log=True),
+        "subsample": trial.suggest_float("subsample", 0.7, 1.0, step=0.1),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.7, 1.0, step=0.1),
+        "reg_alpha": trial.suggest_float("reg_alpha", 1e-8, 10.0, log=True),
+        "reg_lambda": trial.suggest_float("reg_lambda", 1e-8, 10.0, log=True),
+        "tree_method": "hist",
+        "random_state": 42
+    }
+    # Erzeugen des Modells mit den aktuellen Parametern
+    model = xgb.XGBRegressor(**param)
+    cv = KFold(n_splits=3, shuffle=True, random_state=42)
+    # Verwende negative MSE, daher muss der Mittelwert negiert werden
+    scores = cross_val_score(model, X, y, cv=cv, scoring="neg_mean_squared_error")
+    mse = -scores.mean()
+    return mse
 
-grid_search = GridSearchCV(
-    estimator=xgb.XGBRegressor(),
-    param_grid=param_grid,
-    cv=5,
-    scoring='neg_mean_squared_error',
-    verbose=1,
-    n_jobs=-1
-)
-
-grid_search.fit(X_train, y_train)
-print("Beste Hyperparameter:", grid_search.best_params_)
-print("Bester CV-Score (neg MSE):", grid_search.best_score_)
+# Erstellung und Optimierung der Studie (Anzahl Versuche, anpassbar)
+study = optuna.create_study(direction="minimize")
+study.optimize(lambda trial: objective(trial, X_train, y_train), n_trials=1)
+print("Beste Hyperparameter:", study.best_trial.params)
+print("Bester CV-Score (MSE):", study.best_trial.value)
 
 # 8. Finales Training des Modells auf dem gesamten Trainingsset mit den optimierten Hyperparametern
-model = grid_search.best_estimator_
+best_params = study.best_trial.params
+best_params["tree_method"] = "hist"
+best_params["random_state"] = 42
+
+model = xgb.XGBRegressor(**best_params)
 model.fit(X_train, y_train)
 
 # 9. Vorhersagen für Trainings- und Testdaten
@@ -110,7 +123,6 @@ dummy_shap_dict = dict(zip(X_train.columns, mean_abs_shap))
 aggregated_shap = {}
 for feature in feature_list:
     if feature in categorical_cols:
-        # Finde alle Dummy-Spalten, die von dieser kategorialen Variable abstammen
         relevant_dummies = [col for col in X_train.columns if col.startswith(feature + '_')]
         if relevant_dummies:
             aggregated_shap[feature] = sum(dummy_shap_dict[col] for col in relevant_dummies)

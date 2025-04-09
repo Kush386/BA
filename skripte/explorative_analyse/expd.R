@@ -111,7 +111,7 @@ immo <- immo[!duplicated(immo[, cols_to_check]), ]
 ################################################################################
 
 # Preis
-immo <- immo[immo$preis < 12000, ]
+immo <- immo[immo$preis < 8000, ]
 immo <- immo[immo$preis > 300, ]
 
 # Fläche
@@ -123,8 +123,8 @@ immo <- immo[immo$preis_pro_m2 > 6, ]
 immo <- immo[immo$preis_pro_m2 < 120, ]
 
 # Zimmeranzahl
-immo <- immo[immo$zimmeranzahl > 0, ]
-immo <- immo[immo$zimmeranzahl < 10, ]
+immo <- immo[immo$zimmeranzahl > 0.5, ]
+immo <- immo[immo$zimmeranzahl < 8, ]
 
 ################################################################################
 # 8) Univariate Analysen
@@ -198,6 +198,17 @@ ggplot(filtered_immo, aes(x = preis_pro_m2, fill = jahr)) +
   labs(x = "Preis pro Quadratmeter", y = "Anzahl") +
   theme(legend.position = "none")
 
+# Mietpreis pro Quadratmeter nach Zimmergrösse
+ergebnis <- immo %>%
+  group_by(zimmeranzahl) %>%
+  summarise(
+    anzahl       = n(),  # Anzahl der Beobachtungen pro Gruppe
+    durchschnitt = mean(preis_pro_m2, na.rm = TRUE),  # Durchschnitt berechnen
+    median       = median(preis_pro_m2, na.rm = TRUE)   # Median berechnen
+  )
+
+print(ergebnis)
+
 ################################################################################
 # 8) Korrelation zwischen numerischen Variablen
 ################################################################################
@@ -243,21 +254,33 @@ ggplot(immo_median, aes(x = reorder(typologie_9, median_preis_pro_m2), y = media
 # 10) Train-Test-Split
 ################################################################################
 
-# 1000 er Split
+# Seed für Reproduzierbarkeit setzen
+set.seed(123)
+
+# 5000er Split
+# Erstelle die neue Spalte und setze standardmäßig "train"
+immo$split_5000 <- "train"
+# Wähle zufällig 5000 Zeilen aus dem Dataframe
+test_indices_5000 <- sample(1:nrow(immo), 5000, replace = FALSE)
+# Setze in den ausgewählten Zeilen den Wert "test"
+immo$split_5000[test_indices_5000] <- "test"
+# Überprüfe die Verteilung der Werte in der neuen Spalte
+table(immo$split_5000)
+
+# 1000er Split basierend auf split_5000
 # Erstelle die neue Spalte und setze standardmäßig "train"
 immo$split_1000 <- "train"
-# Wähle zufällig 1000 Zeilen aus dem Dataframe
-test_indices <- sample(1:nrow(immo), 1000, replace = FALSE)
-# Setze in den ausgewählten Zeilen den Wert "test"
-immo$split_1000[test_indices] <- "test"
-# Überprüfe die Verteilung der Werte in der neuen Spalte
+# Ermittle alle Zeilen, in denen split_5000 bereits "test" ist
+test_indices_from_5000 <- which(immo$split_5000 == "test")
+# Wähle zufällig 1000 Zeilen aus den "test"-Zeilen von split_5000
+test_indices_1000 <- sample(test_indices_from_5000, 1000, replace = FALSE)
+# Setze in den ausgewählten Zeilen den Wert "test" in split_1000
+immo$split_1000[test_indices_1000] <- "test"
+# Überprüfe die Verteilung der Werte in split_1000
 table(immo$split_1000)
 
-# 100 er Split
-# Setze den Seed für Reproduzierbarkeit (optional)
-set.seed(456)
-
-# Erstelle die neue Spalte split_100 und setze standardmäßig "train"
+# 100er Split basierend auf split_1000
+# Erstelle die neue Spalte und setze standardmäßig "train"
 immo$split_100 <- "train"
 # Ermittle alle Zeilen, in denen split_1000 bereits "test" ist
 test_indices_split_1000 <- which(immo$split_1000 == "test")
