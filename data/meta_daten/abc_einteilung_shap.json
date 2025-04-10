@@ -2,7 +2,7 @@
     "Wohnungsmerkmale": {
         "fläche": "Wohnfläche [m²]",
         "zimmeranzahl": "Zimmer",
-        "bauperiode": "Bauperiode",
+        "baujahr": "Baujahr",
         "anzahl_geschosse": "Stockwerke",
         "anzahl_wohnungen": "Wohnungen im Gebäude",
         "wärmeerzeuger_heizung": "Heizung",

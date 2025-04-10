@@ -109,15 +109,24 @@ print("R2-Score:", test_r2)
 print("Mean Absolute Percentage Error (MAPE):", test_mape)
 print("Standardabweichung der Fehler:", test_std)
 
-# 11. SHAP-Werte berechnen (auf den Trainingsdaten)
+# 11. Die Vorhersage des Modells mit passender 'surrogate_id' abspeichern
+# Erstellen eines DataFrames mit 'surrogate_id' aus den ursprünglichen Testdaten
+result_df = test_data[['surrogate_id']].copy()
+result_df['xgboost'] =  np.round(y_test_pred, 0).astype(int)
+
+# Speichern des DataFrames als CSV
+result_df.to_csv(config.RESULT_OUTPUT_PATH, index=False, encoding=config.CSV_ENCODING)
+print("Die Vorhersagen wurden gespeichert in:", config.RESULT_OUTPUT_PATH)
+
+# 12. SHAP-Werte berechnen (auf den Trainingsdaten)
 explainer = shap.TreeExplainer(model)
 shap_values = explainer.shap_values(X_train)
 
-# 12. Berechne den durchschnittlichen absoluten SHAP-Wert für jede Spalte
+# 13. Berechne den durchschnittlichen absoluten SHAP-Wert für jede Spalte
 mean_abs_shap = np.abs(shap_values).mean(axis=0)
 dummy_shap_dict = dict(zip(X_train.columns, mean_abs_shap))
 
-# 13. Aggregiere die SHAP-Werte:
+# 14. Aggregiere die SHAP-Werte:
 #     - Für numerische Features wird der jeweilige SHAP-Wert übernommen.
 #     - Für kategoriale Features (in 'categorical_cols') werden die zugehörigen Dummy-Spalten aufsummiert.
 aggregated_shap = {}
@@ -133,7 +142,7 @@ for feature in feature_list:
         if feature in dummy_shap_dict:
             aggregated_shap[feature] = dummy_shap_dict[feature]
 
-# 13b. Erstelle eine neue Meta-Struktur mit den verwendeten Variablen
+# 15. Erstelle eine neue Meta-Struktur mit den verwendeten Variablen
 meta_used = {}
 for category, variables in meta.items():
     meta_used[category] = {}
@@ -146,7 +155,7 @@ with open(config.JSON_OUTPUT_PATH, 'w', encoding=config.JSON_ENCODING) as f:
     json.dump(meta_used, f, indent=4, ensure_ascii=False)
 print("Die Meta-Daten der verwendeten Variablen wurden gespeichert in:", config.JSON_OUTPUT_PATH)
 
-# 14. Visualisierung: Aggregierte SHAP-Werte sortiert darstellen
+# 16. Visualisierung: Aggregierte SHAP-Werte sortiert darstellen
 features_sorted = sorted(aggregated_shap.items(), key=lambda x: x[1])
 feature_names = [item[0] for item in features_sorted]
 shap_scores = [item[1] for item in features_sorted]

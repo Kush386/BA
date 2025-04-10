@@ -39,6 +39,32 @@ names(immo)
 summary(immo)
 
 ################################################################################
+# 4) Bauperiode zu Baujahr mutieren
+################################################################################
+
+# Funktion definieren, die den Mittelwert oder einen festen Wert zurückgibt
+parse_bauperiode <- function(s) {
+  # Alle Zahlen im String extrahieren
+  numbers <- as.numeric(unlist(regmatches(s, gregexpr("\\d+", s))))
+  
+  # Wenn "von" und "bis" im Text vorkommen und genau zwei Zahlen gefunden werden
+  if (grepl("von", s) && grepl("bis", s) && length(numbers) == 2) {
+    lower <- numbers[1]
+    upper <- numbers[2]
+    return(round((lower + upper) / 2))
+  } else if (grepl("vor", s)) {
+    return(1900)
+  } else if (grepl("ab", s)) {
+    return(2020)
+  } else {
+    return(NA)  # Falls keine der Bedingungen zutrifft
+  }
+}
+
+# Anwenden der Funktion auf die Spalte 'bauperiode' und speichern in 'baujahr'
+immo$baujahr <- sapply(immo$bauperiode, parse_bauperiode)
+
+################################################################################
 # 4) Umwandlung der Datentypen
 ################################################################################
 

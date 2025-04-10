@@ -6,8 +6,11 @@ CSV_PATH = "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
 # Pfad zur JSON-Datei mit den Metadaten
 JSON_PATH = "data/meta_daten/abc_einteilung.json"
 
-# Pfad zur Ausgabe der JSON-Datei mit den SHAP-Werten
+# Pfad zum speichern der JSON-Datei mit den SHAP-Werten
 JSON_OUTPUT_PATH = "data/meta_daten/abc_einteilung_shap.json"
+
+# Pfad zum speichern der Resultaten
+RESULT_OUTPUT_PATH = "data/immobilienschätzungen/xgboost/result_5000.csv"
 
 # Encoding-Einstellungen
 CSV_ENCODING = "utf-8"
