@@ -5,7 +5,7 @@
     "fläche": "Wohnfläche [m²]",
     "zimmeranzahl": "Zimmer",
 	"baujahr": "Baujahr",
-    "anzahl_geschosse": "Stockwerke",
+    "anzahl_geschosse": "Stockwerke im Gebäude",
     "anzahl_wohnungen": "Wohnungen im Gebäude",
     "wärmeerzeuger_heizung": "Heizung",
     "wärmeerzeuger_warmwasser": "Warmwasser"

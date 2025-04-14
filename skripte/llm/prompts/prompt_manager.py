@@ -1,81 +1,173 @@
 import json
 import yaml
+import pandas as pd
+import os
+import logging
+import logging.handlers
+from datetime import datetime
 
 
-def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> str:
+def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> dict:
     """
-    Erzeugt einen String basierend auf den gewünschten Merkmalen ('a', 'ab', 'ac', 'abc').
+    Erzeugt ein JSON (Dictionary) basierend auf den gewünschten Merkmalen ('a', 'ab', 'abc').
     
     wohnung: dict - Ein einzelner Eintrag aus deinem JSON (z.B. wohnungen_json[0])
-    scope: str    - Kann 'a', 'ab', 'ac' oder 'abc' sein. 
+    scope: str    - Kann 'a', 'ab' oder 'abc' sein. 
                     'a': nur Wohnungsmerkmale
                     'ab': Wohnungs- + Gemeindemerkmale
-                    'ac': Wohnungs- + Umgebungsmerkmale
                     'abc': Wohnungs- + Gemeinde- + Umgebungsmerkmale
     include_mietpreis: bool - Wenn True, werden die Felder "Mietpreis in CHF" und 
                     "Mietpreis pro Quadratmeter Wohnfläche in CHF" im Prompt enthalten.
                     Andernfalls (False) werden sie entfernt.
     
-    Returns: str - Aufbereiteter String, der die gewünschten Merkmale enthält.
+    Returns: dict - Aufbereitetes JSON, das die gewünschten Merkmale enthält.
     """
     
-    # Definiere, welche Bereiche für den jeweiligen scope berücksichtigt werden.
     scope_map = {
         "a":   ["Wohnungsmerkmale"],
         "ab":  ["Wohnungsmerkmale", "Gemeindemerkmale"],
-        "ac":  ["Wohnungsmerkmale", "Individuelle_Umgebungsmerkmale"],
         "abc": ["Wohnungsmerkmale", "Gemeindemerkmale", "Individuelle_Umgebungsmerkmale"]
     }
     
     sections_to_include = scope_map.get(scope, [])
-    # Falls include_mietpreis False ist, werden die beiden Mietpreis-Felder entfernt.
     removal_keys = set() if include_mietpreis else {"Mietpreis in CHF", "Mietpreis pro Quadratmeter Wohnfläche in CHF"}
     
-    # Aufbau des Prompt-Strings
-    lines = []
+    prompt_json = {}
     for section in sections_to_include:
         if section in wohnung:
-            lines.append(f"{section}:")
-            for key, value in wohnung[section].items():
-                if key in removal_keys:
-                    continue
-                lines.append(f"  {key}: {value}")
-            lines.append("")  # Leerzeile zur Trennung
+            prompt_json[section] = {key: value for key, value in wohnung[section].items() if key not in removal_keys}
     
-    prompt_str = "\n".join(lines)
-    return prompt_str
+    return prompt_json
 
 
-def call_model(client, prompt: str, llm_settings: dict, active_model_key: str) -> str:
+def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_key: str) -> str:
     """
-    Führt eine Chat Completion für das übergebene Modell aus.
+    Führt den Aufruf an das OpenAI-Modell durch und gibt die Antwort zurück.
+    """
+
+    if model_key == 'gpt-4o-mini':
+        completion = client.chat.completions.create(
+            model = model_key,
+            temperature = model_conf["temperature"],
+            messages=[
+                {
+                "role": "system",
+                "content": instruction
+                },
+                {
+                "role": "user",
+                "content": json.dumps(prompt)
+                }
+            ],
+        )
     
-    :param client: Instanz des Groq-Clients
-    :param prompt: Prompt-Text für die Chat Completion
-    :param llm_config: Dict mit Modelldaten (model, temperature, etc.)
-    :return: Die Antwort des Modells (als String).
+    if model_key == 'o1-mini':
+                completion = client.chat.completions.create(
+            model = model_key,
+            top_p = model_conf["top_p"],
+            messages=[
+                {
+                    "role": "user",
+                    "content": "Systemanweisungen: " + instruction
+                },
+                {
+                    "role": "user",
+                    "content": json.dumps(prompt)
+                }
+            ],
+        )
+
+
+    return completion.choices[0].message.content
+
+
+def configure_logging(base_dir: str, prompt_version: str, model_key: str) -> logging.Logger:
     """
-    response = client.chat.completions.create(
-        messages=[{"role": "user", "content": prompt}],
-        model = active_model_key,
-        temperature = llm_settings["temperature"],
-        top_p = llm_settings["top_p"],
-        max_tokens = llm_settings["max_tokens"],
-        stop = llm_settings["stop"],
+    Configure logging with a RotatingFileHandler (max. 10MB per file, 5 backups)
+    and console output.
+    
+    A log directory named by today's date (YYYY-MM-DD) is created (if it doesn't exist),
+    and the log file name is <prompt_version>_<model_key>.log.
+    """
+    date_str = datetime.now().strftime("%Y-%m-%d")
+    log_dir = os.path.join(base_dir, date_str)
+    os.makedirs(log_dir, exist_ok=True)
+
+    log_file = os.path.join(log_dir, f"{prompt_version}_{model_key}.log")
+    log_formatter = logging.Formatter('%(asctime)s [%(levelname)s] %(name)s: %(message)s')
+
+    file_handler = logging.handlers.RotatingFileHandler(
+        log_file, maxBytes=10 * 1024 * 1024, backupCount=5
     )
+    file_handler.setFormatter(log_formatter)
+    file_handler.setLevel(logging.INFO)
 
-    # Antwort aus dem ersten Completion-Eintrag extrahieren
-    answer = response.choices[0].message.content.strip()
-    # Entferne Hochkommas (z.B. in 1'200 -> 1200)
-    answer = answer.replace("'", "")
-    # Antwort aus dem ersten Completion-Eintrag extrahieren
-    return answer
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(log_formatter)
+    console_handler.setLevel(logging.INFO)
+
+    logger = logging.getLogger()  # root logger
+    logger.setLevel(logging.INFO)
+
+    # Clear existing handlers to avoid duplicates if called multiple times
+    if logger.hasHandlers():
+        logger.handlers.clear()
+
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
+
+    return logger
+
+
+def load_filtered_json(json_path: str, csv_path: str) -> dict:
+    """
+    Lädt ein JSON-File und ein CSV-File, filtert das JSON basierend auf IDs
+    aus dem Test-Set im CSV, und gibt die ersten zwei Einträge zurück.
+
+    Args:
+        json_path (str): Pfad zur JSON-Datei.
+        csv_path (str): Pfad zur bereinigten CSV-Datei.
+
+    Returns:
+        dict: Gefiltertes Dictionary mit maximal zwei Einträgen.
+    """
+    # JSON laden
+    with open(json_path, "r", encoding="utf-8") as json_file:
+        wohnungen_json = json.load(json_file)
+
+    # CSV laden und "test"-Einträge filtern
+    df = pd.read_csv(csv_path)
+    df_test = df[df["split_1000"] == "test"]
+    test_ids = df_test["surrogate_id"].astype(str).tolist()
+
+    # JSON nach diesen IDs filtern
+    filtered_json = {
+        key: value for key, value in wohnungen_json.items() if key in test_ids
+    }
+
+    # Nur die ersten zwei Einträge zurückgeben
+    return dict(list(filtered_json.items())[:10])
+
+
+def save_responses_csv(df: pd.DataFrame, base_dir: str, model_name: str, prompt_version: str) -> None:
+    """
+    Legt eine Verzeichnisstruktur der Form: base_dir/model_name/prompt_version/
+    an und speichert dort das DataFrame als 'responses.csv'.
+    """
+    # 1. Ordner für das Modell erstellen
+    model_folder = os.path.join(base_dir, model_name)
+    os.makedirs(model_folder, exist_ok=True)
+
+    # CSV-Datei speichern
+    output_file = os.path.join(model_folder, f"responses_{prompt_version}.csv")
+    df.to_csv(output_file, index=False, encoding="utf-8")
+    print(f"Ergebnisse gespeichert in {output_file}")
 
 
 
 if __name__ == "__main__":
     # YAML-Konfigurationsdatei laden
-    with open("skripte/llm/config/config.yaml", "r") as file:
+    with open("skripte/llm/config.yaml", "r") as file:
         config = yaml.safe_load(file)
     
     pfad_abc_json = config["prompts"]["abc_json"]
@@ -92,12 +184,12 @@ if __name__ == "__main__":
     if wohnungen_list:
         wohnung = wohnungen_list[0]
         # Prompt mit Mietpreis-Feldern (include_mietpreis=True)
-        prompt_text_include = build_prompt(wohnung, "a", include_mietpreis=True)
+        prompt_text_include = build_prompt(wohnung, "abc", include_mietpreis=True)
         print("Prompt (Mietpreis enthalten):")
         print(prompt_text_include)
         
         # Prompt ohne Mietpreis-Felder (include_mietpreis=False)
-        prompt_text_exclude = build_prompt(wohnung, "a", include_mietpreis=False)
+        prompt_text_exclude = build_prompt(wohnung, "abc", include_mietpreis=False)
         print("Prompt (Mietpreis entfernt):")
         print(prompt_text_exclude)
     else:

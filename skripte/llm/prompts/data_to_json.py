@@ -2,9 +2,8 @@ import json
 import pandas as pd
 import yaml
 
-
 # Öffne und lade die YAML-Datei
-with open("skripte/llm/config/config.yaml", "r") as file:
+with open("skripte/llm/config.yaml", "r") as file:
     config = yaml.safe_load(file)
 
 # Zugriff auf den Pfad
@@ -19,16 +18,15 @@ df = pd.read_csv(pfad_bereinigt)
 with open(pfad_abc, "r", encoding="utf-8") as json_file:
     data_json = json.load(json_file)
 
-
 wohnungs_map = data_json["Wohnungsmerkmale"]
 gemeinde_map = data_json["Gemeindemerkmale"]
 umgebung_map = data_json["Individuelle_Umgebungsmerkmale"]
 
 ergebnis = {}
 
-for idx, row in df.iterrows():
-    # Surrogatkey: wir nehmen hier einfach idx+1 und wandeln ihn in String um
-    surro_key = str(idx + 1)
+for row in df.iterrows():
+    # Verwende den Wert aus der neuen Spalte als Surrogatkey
+    surro_key = str(row["surrogate_id"])
     
     # Strukturgerüst anlegen
     ergebnis[surro_key] = {

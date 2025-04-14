@@ -9,7 +9,7 @@ from functools import reduce
 from datetime import datetime
 from dotenv import load_dotenv
 from groq import Groq
-from skripte.llm.prompts.prompt_manager import build_prompt, call_model
+from skripte.llm.prompts.prompt_manager import build_prompt, call_groq
 
 
 def configure_logging(base_dir, prompt_version, active_model_key):
@@ -87,8 +87,8 @@ def run_prompting(client, logger, active_model_key):
 
         details_prompt = build_prompt(wohnung, prompt_version, include_mietpreis=False)
         final_prompt = f"{einleitung}\n{details_prompt}"
-
-        respons = call_model(client, final_prompt, llm_settings, active_model_key)
+        print(final_prompt)
+        respons = call_groq(client, final_prompt, llm_settings, active_model_key)
         logger.info(f"[{idx+1}] Antwort: {respons}")
 
         responses.append({
@@ -128,7 +128,7 @@ def main(active_model_key):
 if __name__ == "__main__":
 
     # Config Einstellungen laden
-    with open("skripte/llm/config/config.yaml", "r", encoding="utf-8") as file:
+    with open("skripte/llm/config.yaml", "r", encoding="utf-8") as file:
         config = yaml.safe_load(file)
         # Basic config Einstellungen
         einleitung = config["prompt_templates"]["einleitung"]
@@ -166,11 +166,11 @@ if __name__ == "__main__":
             all_dfs
         )
 
-        # Create a new folder inside the "llm" directory with the name from active_run
+        # Erstellt einen neuen Ordner, für den Speicherort des runs
         new_folder = os.path.join(config["output"]["response_path"], active_run)
         os.makedirs(new_folder, exist_ok=True)
 
-        # Beispiel: Gesamtergebnis als CSV speichern
+        # Gesamtergebnis als CSV speichern
         prompt_version = config["settings"]["prompt_version"]
         file_name = os.path.join(new_folder, f"responses_all_models_{prompt_version}.csv")
         final_df.to_csv(file_name, index=False, encoding="utf-8")
