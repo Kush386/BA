@@ -39,9 +39,10 @@ names(immo)
 summary(immo)
 
 ################################################################################
-# 4) Bauperiode zu Baujahr mutieren
+# 4) Bauperiode zu Baujahr und IC Variablen 0 zu 1 mutieren
 ################################################################################
 
+# Baujahr
 # Funktion definieren, die den Mittelwert oder einen festen Wert zurückgibt
 parse_bauperiode <- function(s) {
   # Alle Zahlen im String extrahieren
@@ -63,6 +64,10 @@ parse_bauperiode <- function(s) {
 
 # Anwenden der Funktion auf die Spalte 'bauperiode' und speichern in 'baujahr'
 immo$baujahr <- sapply(immo$bauperiode, parse_bauperiode)
+
+# IC Variablen
+immo$öv_frequenz_zu_ic_min <- ifelse(immo$öv_frequenz_zu_ic_min == 0, 1, immo$öv_frequenz_zu_ic_min)
+immo$fahrzeit_ic_haltestelle_min <- ifelse(immo$fahrzeit_ic_haltestelle_min == 0, 1, immo$fahrzeit_ic_haltestelle_min)
 
 ################################################################################
 # 4) Umwandlung der Datentypen
@@ -277,7 +282,7 @@ ggplot(immo_median, aes(x = reorder(typologie_9, median_preis_pro_m2), y = media
        y = "Median Preis pro Quadratmeter")
 
 ################################################################################
-# 10) Train-Test-Split
+# 10) Train-Test-Split definieren
 ################################################################################
 
 # Seed für Reproduzierbarkeit setzen
@@ -318,7 +323,46 @@ immo$split_100[random_test_indices] <- "test"
 table(immo$split_100)
 
 ################################################################################
-# 11) Datensatz abspeichern
+# 11) Train-Test-Split Verteilung
+################################################################################
+
+# Mittelwert und Median
+cat("Median (alle):", median(immo$preis, na.rm = TRUE), "\n")
+cat("Mittelwert (alle):", mean(immo$preis, na.rm = TRUE), "\n")
+immo_test <- subset(immo, split_1000 == "test")
+cat("Median (test):", median(immo_test$preis, na.rm = TRUE), "\n")
+cat("Mittelwert (test):", mean(immo_test$preis, na.rm = TRUE), "\n")
+
+# Anzahl der Einträge pro Kanton
+tabelle_gesamt <- table(immo$kanton)
+tabelle_test <- table(immo$kanton[immo$split_5000 == "test"])
+kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
+kombinierte_tabelle[is.na(kombinierte_tabelle)] <- 0
+print(kombinierte_tabelle)
+
+# Anzahl der Einträge nach Typologie_9
+tabelle_gesamt <- table(immo$typologie_9)
+tabelle_test <- table(immo$typologie_9[immo$split_5000 == "test"])
+kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
+kombinierte_tabelle[is.na(kombinierte_tabelle)] <- 0
+print(kombinierte_tabelle)
+
+# Anzahl der Einträge nach Zimmerkategorie
+immo$zimmergruppe <- cut(
+  immo$zimmer, 
+  breaks = c(0.5, 1.5, 4.5, Inf),
+  labels = c("1-1.5", "2-4.5", ">=5"), 
+  right = TRUE,
+  include.lowest = TRUE
+)
+tabelle_zimmer_gesamt <- table(immo$zimmergruppe)
+tabelle_zimmer_test <- table(immo$zimmergruppe[immo$split_5000 == "test"])
+kombinierte_zimmer_tabelle <- cbind(Gesamt = tabelle_zimmer_gesamt, Test = tabelle_zimmer_test)
+kombinierte_zimmer_tabelle[is.na(kombinierte_zimmer_tabelle)] <- 0
+print(kombinierte_zimmer_tabelle)
+
+################################################################################
+# 12) Datensatz abspeichern
 ################################################################################
 
 # Speichern des Dataframes als CSV mit Zeilennamen

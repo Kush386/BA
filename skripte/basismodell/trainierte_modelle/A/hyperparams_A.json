@@ -1,0 +1,11 @@
+{
+    "n_estimators": 900,
+    "max_depth": 10,
+    "learning_rate": 0.008779920160276001,
+    "subsample": 0.7999999999999999,
+    "colsample_bytree": 0.7,
+    "reg_alpha": 0.00041853549649393466,
+    "reg_lambda": 0.00017670830820867527,
+    "tree_method": "hist",
+    "random_state": 42
+}

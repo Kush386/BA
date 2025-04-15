@@ -7,15 +7,18 @@ from openpyxl import load_workbook
 import subprocess
 import time
 
+# Lokale Konfiguration importieren
+import config
+
 # Globaler Zähler für API-Anfragen
 global_request_count = 0
 
 def change_ip():
     """
     Wechselt die VPN-IP, indem ein zufälliger NordVPN-Server verbunden wird.
-    Nutzt den absoluten Pfad zur nordvpn.exe.
+    Nutzt den in config definierten Pfad zur nordvpn.exe.
     """
-    nordvpn_path = r"C:\Program Files\NordVPN\nordvpn.exe"
+    nordvpn_path = config.NORDVPN_PATH
     if not os.path.exists(nordvpn_path):
         print("NordVPN-Executable nicht gefunden unter:", nordvpn_path, flush=True)
         return
@@ -31,8 +34,8 @@ def change_ip():
             print("Fehlerausgabe:", result.stderr, flush=True)
     except Exception as e:
         print("Fehler beim IP-Wechsel:", e, flush=True)
-    print("Warte 30 Sekunden, bis die Verbindung stabil ist...", flush=True)
-    time.sleep(30)
+    print(f"Warte {config.VPN_WAIT_TIME} Sekunden, bis die Verbindung stabil ist...", flush=True)
+    time.sleep(config.VPN_WAIT_TIME)
 
 def format_departure(departure_str):
     """
@@ -132,10 +135,9 @@ def process_row(row, params_common, base_url):
     print(f"Sende Anfrage für Zeile [{new_row.name}] mit Parametern: {params}", flush=True)
 
     data = None
-    max_retries = 5
     attempt = 0
 
-    while attempt < max_retries:
+    while attempt < config.MAX_RETRIES:
         # Prüfe, ob ein IP-Wechsel nach 900 Anfragen fällig ist
         if global_request_count > 0 and global_request_count % 900 == 0:
             print(f"{global_request_count} Anfragen erreicht. Wechsle VPN IP...", flush=True)
@@ -182,7 +184,7 @@ def process_row(row, params_common, base_url):
     valid_count = 0
     for conn in connections:
         departure = conn.get("from", {}).get("departure", None)
-        if departure and departure.startswith("2025-03-10"):
+        if departure and departure.startswith(config.API_PARAMS["date"]):
             duration = conn.get("duration", None)
             if valid_count < 10:
                 new_row[f"departure_{valid_count + 1}"] = format_departure(departure)
@@ -225,46 +227,28 @@ def process_row(row, params_common, base_url):
     return new_row
 
 def main():
-    # Pfad zur CSV
-    file_path = os.path.join(
-        os.path.dirname(__file__),
-        "../../data/externe_daten/distanz_ic_haltestelle.csv"
-    )
-
-    if not os.path.exists(file_path):
-        print("Fehler: Datei nicht gefunden!", file_path, flush=True)
+    # CSV einlesen
+    if not os.path.exists(config.CSV_FILE_PATH):
+        print("Fehler: Datei nicht gefunden!", config.CSV_FILE_PATH, flush=True)
         exit(1)
 
-    # CSV einlesen
-    df = pd.read_csv(file_path, encoding="utf-8")
+    df = pd.read_csv(config.CSV_FILE_PATH, encoding="utf-8")
     df["oev_anreise"] = None
 
-    # Parameter für die API
-    base_url = "https://transport.opendata.ch/v1/connections"
-    params_common = {
-        "date": "2025-03-10",
-        "time": "08:00",
-        "limit": 10
-    }
-
-    # Pfad zur Ergebnisdatei
-    output_file_path = os.path.join(
-        os.path.dirname(__file__),
-        "../../data/externe_daten/oev_anbindung.xlsx"
-    )
+    # API-Konfiguration
+    base_url = config.API_BASE_URL
+    params_common = config.API_PARAMS
 
     # Set für bereits verarbeitete stop_names
     already_processed = set()
 
-    # Falls bereits ein Excel existiert, daraus verarbeitete stop_names einlesen
-    if os.path.exists(output_file_path):
-        existing_df = pd.read_excel(output_file_path, sheet_name="OEVDaten")
+    # Falls bereits ein Excel existiert, die verarbeiteten stop_names einlesen
+    if os.path.exists(config.EXCEL_OUTPUT_PATH):
+        existing_df = pd.read_excel(config.EXCEL_OUTPUT_PATH, sheet_name="OEVDaten")
         for idx, row_existing in existing_df.iterrows():
-            # Wir speichern nur den stop_name
             already_processed.add(row_existing["stop_name"])
 
     batch = []
-    batch_size = 50
     processed_rows = 0
 
     for index, row_data in df.iterrows():
@@ -277,19 +261,19 @@ def main():
         processed_rows += 1
 
         # Batchweise ins Excel schreiben
-        if processed_rows % batch_size == 0:
+        if processed_rows % config.BATCH_SIZE == 0:
             batch_df = pd.DataFrame(batch)
-            append_df_to_excel(output_file_path, batch_df, sheet_name="OEVDaten")
+            append_df_to_excel(config.EXCEL_OUTPUT_PATH, batch_df, sheet_name="OEVDaten")
             print(f"Batch angehängt: {processed_rows} neue Zeilen verarbeitet.", flush=True)
             batch = []
 
     # Letzten Batch anhängen, falls vorhanden
     if batch:
         batch_df = pd.DataFrame(batch)
-        append_df_to_excel(output_file_path, batch_df, sheet_name="OEVDaten")
+        append_df_to_excel(config.EXCEL_OUTPUT_PATH, batch_df, sheet_name="OEVDaten")
         print(f"Finaler Batch angehängt: {processed_rows} neue Zeilen verarbeitet.", flush=True)
 
-    print("Ergebnis wurde als Excel gespeichert unter:", output_file_path, flush=True)
+    print("Ergebnis wurde als Excel gespeichert unter:", config.EXCEL_OUTPUT_PATH, flush=True)
 
 if __name__ == '__main__':
     main()
