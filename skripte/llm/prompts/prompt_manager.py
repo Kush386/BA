@@ -56,27 +56,26 @@ def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_
                 },
                 {
                 "role": "user",
-                "content": json.dumps(prompt)
+                "content": "zu schätzende Wohnung:" + json.dumps(prompt)
                 }
             ],
         )
     
-    if model_key == 'o1-mini':
-                completion = client.chat.completions.create(
+    if model_key == 'o3-mini':
+        completion = client.chat.completions.create(
             model = model_key,
-            top_p = model_conf["top_p"],
+            reasoning_effort = model_conf["reasoning_effort"],
             messages=[
                 {
                     "role": "user",
-                    "content": "Systemanweisungen: " + instruction
+                    "content": "Systemanweisung:" + instruction
                 },
                 {
                     "role": "user",
-                    "content": json.dumps(prompt)
+                    "content": "zu schätzende Wohnung:" + json.dumps(prompt)
                 }
             ],
         )
-
 
     return completion.choices[0].message.content
 
@@ -129,7 +128,7 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
         csv_path (str): Pfad zur bereinigten CSV-Datei.
 
     Returns:
-        dict: Gefiltertes Dictionary mit maximal zwei Einträgen.
+        dict: Gefiltertes Dictionary
     """
     # JSON laden
     with open(json_path, "r", encoding="utf-8") as json_file:
@@ -146,23 +145,71 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
     }
 
     # Nur die ersten zwei Einträge zurückgeben
-    return dict(list(filtered_json.items())[:10])
+    return dict(list(filtered_json.items())[:2])
 
 
-def save_responses_csv(df: pd.DataFrame, base_dir: str, model_name: str, prompt_version: str) -> None:
+def save_responses_csv(row_data: dict, base_dir: str, model_name: str, prompt_version: str) -> None:
     """
-    Legt eine Verzeichnisstruktur der Form: base_dir/model_name/prompt_version/
-    an und speichert dort das DataFrame als 'responses.csv'.
+    Erstellt (falls noch nicht vorhanden) die Verzeichnisstruktur base_dir/model_name/ und speichert
+    den kombinierten response-Datensatz in der CSV-Datei 'responses_{prompt_version}.csv'. Existiert die Datei,
+    wird der Datensatz angehängt.
+    
+    Parameters:
+    - row_data: dict
+        Ein Dictionary, das die keys "surrogate_id", "response_a", "response_ab" und "response_abc" enthält.
+    - base_dir: str
+        Basisverzeichnis, unter dem der Unterordner für das Modell erstellt wird.
+    - model_name: str
+        Name des Modells, welcher als Unterordner genutzt wird.
+    - prompt_version: str
+        Versionsbezeichnung des Prompts (wird im Dateinamen integriert).
     """
-    # 1. Ordner für das Modell erstellen
+    # Erstellen des Zielordners
     model_folder = os.path.join(base_dir, model_name)
     os.makedirs(model_folder, exist_ok=True)
-
-    # CSV-Datei speichern
+    
+    # Erzeugen des Dateipfads
     output_file = os.path.join(model_folder, f"responses_{prompt_version}.csv")
-    df.to_csv(output_file, index=False, encoding="utf-8")
+    
+    # Prüfen, ob die CSV-Datei bereits existiert
+    if os.path.exists(output_file):
+        # Vorhandene Daten laden
+        existing_df = pd.read_csv(output_file, encoding="utf-8")
+        new_df = pd.DataFrame([row_data])
+        final_df = pd.concat([existing_df, new_df], ignore_index=True)
+    else:
+        # Neues DataFrame aus row_data erstellen
+        final_df = pd.DataFrame([row_data])
+    
+    # Abspeichern der CSV-Datei
+    final_df.to_csv(output_file, index=False, encoding="utf-8")
     print(f"Ergebnisse gespeichert in {output_file}")
 
+
+def filter_existing_data(data_dict: dict, base_dir: str, model_name: str, prompt_key: str) -> dict:
+    """
+    Prüft, ob bereits ein CSV-File mit gespeicherten Antworten existiert und entfernt
+    aus data_dict alle Einträge, deren surrogate_id bereits im File vorhanden sind.
+    """
+
+    model_folder = os.path.join(base_dir, model_name)
+    output_file = os.path.join(model_folder, f"responses_{prompt_key}.csv")
+    
+    if os.path.exists(output_file):
+        df_existing = pd.read_csv(output_file, encoding="utf-8")
+
+        # In der CSV als surrogate_id gespeicherte Ids abrufen
+        existing_ids = set(df_existing["surrogate_id"].astype(str).values)
+        # data_dict filtern, indem nur Einträge übrig bleiben, deren Key nicht in existing_ids enthalten ist
+        filtered_data_dict = {sid: wohnung for sid, wohnung in data_dict.items() if str(sid) not in existing_ids}
+        print(f"Gefiltert: {len(data_dict) - len(filtered_data_dict)} surrogates wurden entfernt.")
+        return filtered_data_dict
+    
+    else:
+        # Falls das File nicht existiert, werden keine Daten entfernt
+        print("Keine vorhandene CSV-Datei gefunden, daher wird kein Eintrag entfernt.")
+        return data_dict
+    
 
 
 if __name__ == "__main__":
