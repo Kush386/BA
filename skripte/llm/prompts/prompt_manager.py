@@ -5,9 +5,11 @@ import os
 import logging
 import logging.handlers
 from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
 
 
-def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> dict:
+def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> str:
     """
     Erzeugt ein JSON (Dictionary) basierend auf den gewünschten Merkmalen ('a', 'ab', 'abc').
     
@@ -30,14 +32,14 @@ def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> d
     }
     
     sections_to_include = scope_map.get(scope, [])
-    removal_keys = set() if include_mietpreis else {"Mietpreis in CHF", "Mietpreis pro Quadratmeter Wohnfläche in CHF"}
+    removal_keys = set() if include_mietpreis else {"Mietpreis CHF"}
     
     prompt_json = {}
     for section in sections_to_include:
         if section in wohnung:
             prompt_json[section] = {key: value for key, value in wohnung[section].items() if key not in removal_keys}
     
-    return prompt_json
+    return json.dumps(prompt_json, ensure_ascii=False, indent=2)
 
 
 def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_key: str) -> str:
@@ -56,7 +58,7 @@ def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_
                 },
                 {
                 "role": "user",
-                "content": "zu schätzende Wohnung:" + json.dumps(prompt)
+                "content": "zu schätzende Wohnung:" + prompt
                 }
             ],
         )
@@ -72,11 +74,11 @@ def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_
                 },
                 {
                     "role": "user",
-                    "content": "zu schätzende Wohnung:" + json.dumps(prompt)
+                    "content": "zu schätzende Wohnung:" + prompt
                 }
             ],
         )
-
+    print(prompt)
     return completion.choices[0].message.content
 
 
@@ -132,7 +134,7 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
     """
     # JSON laden
     with open(json_path, "r", encoding="utf-8") as json_file:
-        wohnungen_json = json.load(json_file)
+        all_json = json.load(json_file)
 
     # CSV laden und "test"-Einträge filtern
     df = pd.read_csv(csv_path)
@@ -141,11 +143,13 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
 
     # JSON nach diesen IDs filtern
     filtered_json = {
-        key: value for key, value in wohnungen_json.items() if key in test_ids
+        key: value for key, value in all_json.items() if key in test_ids
     }
 
     # Nur die ersten zwei Einträge zurückgeben
-    return dict(list(filtered_json.items())[:2])
+    # filtered_json = dict(list(filtered_json.items())[:5])
+
+    return all_json, filtered_json
 
 
 def save_responses_csv(row_data: dict, base_dir: str, model_name: str, prompt_version: str) -> None:
@@ -209,8 +213,45 @@ def filter_existing_data(data_dict: dict, base_dir: str, model_name: str, prompt
         # Falls das File nicht existiert, werden keine Daten entfernt
         print("Keine vorhandene CSV-Datei gefunden, daher wird kein Eintrag entfernt.")
         return data_dict
-    
 
+
+def load_fewshot_wohnungen(version: str, all_json: dict, surrogate_id: int | str, fewshot_paths: dict, few_shot_length: int) -> list[dict]:
+    """
+    Liefert die Wohnungs‑Dicts der Few‑Shot‑Beispiele zur Zielwohnung.
+
+    Parameters
+    ----------
+    version       : 'random' | 'distanz' | 'embedding'
+    all_json      : ungefilterter Datensatz {surrogate_id: wohnung_dict}
+    surrogate_id  : ID der Zielwohnung
+    fewshot_paths : dict mit Dateipfaden: {'random': '…/random_fewshots.json', …}
+    """
+    # 1) richtige Few‑Shot‑Datei bestimmen
+    path = fewshot_paths[version]
+    fewshot_map = _load_json(path)
+
+    # 2) Schlüssel an das JSON‑Format ("14690.0") anpassen
+    key = str(float(surrogate_id))
+
+    # 3) Wohnungs‑Dicts einsammeln
+    wohnungen = []
+    for fs_id in fewshot_map[key][:few_shot_length]:
+        fs_key = str(int(fs_id)) 
+        wohnung = all_json.get(fs_key)
+        if wohnung is None:
+            print(f"Few‑Shot‑ID {fs_id} fehlt im Datensatz – übersprungen.")
+            continue
+        wohnungen.append(wohnung)
+
+    return wohnungen
+
+
+@lru_cache(maxsize=None)
+def _load_json(path: str | Path) -> dict:
+    """Liest eine JSON‑Datei genau einmal pro Lauf ein."""
+    with Path(path).open(encoding="utf-8") as f:
+        return json.load(f)
+    
 
 if __name__ == "__main__":
     # YAML-Konfigurationsdatei laden

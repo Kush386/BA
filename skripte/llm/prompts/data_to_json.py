@@ -12,7 +12,6 @@ pfad_abc = config["prompts"]["abc_einteilung"]
 
 # Einlesen der CSV-Datei als DataFrame
 df = pd.read_csv(pfad_bereinigt)
-# df = df.head(100)
 
 # Einlesen der JSON-Datei
 with open(pfad_abc, "r", encoding="utf-8") as json_file:
@@ -24,7 +23,8 @@ umgebung_map = data_json["Individuelle_Umgebungsmerkmale"]
 
 ergebnis = {}
 
-for row in df.iterrows():
+for index, row in df.iterrows():
+
     # Verwende den Wert aus der neuen Spalte als Surrogatkey
     surro_key = str(row["surrogate_id"])
     

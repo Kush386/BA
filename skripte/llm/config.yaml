@@ -9,10 +9,15 @@ data:
 prompts:
   abc_einteilung: "data/meta_daten/abc_einteilung_shap.json"
   abc_json: "skripte/llm/prompts/prompt_templates/abc_wohnungen.json"
+  few_shots:
+    random: "skripte/llm/prompts/prompt_templates/random_fewshots.json"
+    distanz: "skripte/llm/prompts/prompt_templates/distance_fewshots.json"
+    embedding:  "skripte/llm/prompts/prompt_templates/embedding_fewshots.json"
 
 output:
-  response_path: "data/immobilienschätzungen/llm/"
-  logging_path: "skripte/llm/logging/"
+  response_path: "data/immobilienschätzungen/llm/"  
+  logging_path: "skripte/llm/logging/"  
+  few_shots: "skripte/llm/prompts/prompt_templates"
 
 env: .env
 # -----------------------------------------------------------------------------------------------------
@@ -39,7 +44,7 @@ abc_variationen: [a, ab, abc]
 # -----------------------------------------------------------------------------------------------------
 # Experiment 2 (abc prompting, zero-shot)
 # -----------------------------------------------------------------------------------------------------
-few_shots_variationen: ["k-nearest", "random", "embedding"]
+few_shots_variationen: ["random", "distanz", "embedding"]
 # Aufruf im Terminal: python -m skripte.llm.openai.models.open_ai
 
 # -----------------------------------------------------------------------------------------------------
@@ -47,10 +52,10 @@ few_shots_variationen: ["k-nearest", "random", "embedding"]
 # -----------------------------------------------------------------------------------------------------
 prompt_variationen:
   abc_variationen: [a, ab, abc] 
-  few_shots_variationen: ["k-nearest", "random", "embedding"]
+  few_shots_variationen: ["random", "distanz", "embedding"]
 
-active_variation: abc_variationen
-
+active_variation: few_shots_variationen
+few_shot_length: 5
 
 # -----------------------------------------------------------------------------------------------------
 # Experiment 2 (abc prompting, zero-shot)
