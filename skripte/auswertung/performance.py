@@ -67,7 +67,7 @@ def compute_metrics_by_category(
 
     # Basisnamen für die Dateinamen-Generierung
     base_name = os.path.basename(out_base_path)
-    base_without_prefix = base_name.replace(config.FILE_PREFIX, "").replace(".csv", "")
+    base_without_prefix = base_name.replace(".csv", "")
 
     for category in categories:
         if category not in df_joined.columns:
@@ -268,10 +268,11 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
     # 8) Plots fürs Meta‑Modell nach Kategorien
     #   Wir benötigen das volle Immobilien‑DataFrame:
     df_immo = pd.read_csv(config.IN_IMMO_PATH)
+    meta_csv = f"{config.METRIC_PREFIX}meta_model.csv"
     compute_metrics_by_category(
         df_meta_results,
         df_immo,
-        os.path.join(config.META_MODEL_OUTPUT, f"{config.FILE_PREFIX}meta_model.csv"),
+        os.path.join(config.META_MODEL_OUTPUT, meta_csv),
         categories=config.CATEGORY_COLUMNS,
         metric_name=config.DEFAULT_METRIC
     )
@@ -283,11 +284,11 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
 def main():
     df_immo = pd.read_csv(config.IN_IMMO_PATH)
     df_immo_subset = df_immo[['surrogate_id', 'preis']]
-    pattern = os.path.join(config.RESULTS_ROOT, '**', f"{config.FILE_PREFIX}*.csv")
+    pattern = os.path.join(config.RESULTS_ROOT, '**', '*.csv')
     result_files = glob.glob(pattern, recursive=True)
 
     if not result_files:
-        print(f"Keine Dateien mit Prefix '{config.FILE_PREFIX}' in '{config.RESULTS_ROOT}' gefunden.")
+        print(f"Keine CSV-Dateien im Verzeichnis '{config.RESULTS_ROOT}' gefunden.")
         return
 
     # Einzel-Metriken pro Datei und Kategorie-Plot
@@ -306,7 +307,7 @@ def main():
  
         # 3) Metriken‐Datei speichern
         base_name = os.path.basename(file_path)
-        output_name = base_name.replace(config.FILE_PREFIX, config.METRIC_PREFIX, 1)
+        output_name = config.METRIC_PREFIX + base_name
         output_path = os.path.join(out_dir, output_name)
         df_metrics.to_csv(output_path, index=False)
         print(f"Metriken gespeichert unter: {output_path}\n")

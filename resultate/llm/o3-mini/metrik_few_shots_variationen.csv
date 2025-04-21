@@ -1,4 +1,0 @@
-Prompt,R2,MAE,MSE,MAPE,Std_Error
-response_random,0.64,420.1,337025.74,21.13,580.32
-response_distanz,0.82,268.05,170410.11,14.2,412.8
-response_embedding,0.87,239.09,124828.58,11.98,353.23
