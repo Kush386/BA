@@ -62,6 +62,11 @@ def weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     cutoff = weights.sum() / 2.0
     return values[np.searchsorted(cumulative, cutoff)]
 
+def filter_weighted_k(df: pd.DataFrame, k_value: int = 4) -> pd.DataFrame:
+    """Filter predictions for a given k and return DataFrame with surrogate_id and weighted mean."""
+    filtered = df[df["k"] == k_value].copy()
+    return filtered[[ID_COL, "pred_wmean"]].rename(columns={"pred_wmean": "embedding_weighted_mean"})
+
 # ── main─────────────────────────────────────────────────────────
 def main() -> None:
     cfg = load_cfg(CONFIG_PATH)
@@ -116,9 +121,13 @@ def main() -> None:
                 "pred_wmedian": wmed,
             })
 
+
     preds_df = pd.DataFrame(rows)
-    preds_df.to_csv(results_csv, index=False, encoding="utf‑8")
-    print(f"Saved predictions → {results_csv}")
+
+    # Filter for k=4 weighted mean and save
+    filtered_df = filter_weighted_k(preds_df, k_value=4)
+    filtered_df.to_csv(results_csv, index=False, encoding="utf‑8")
+    print(f"Saved filtered k=4 weighted predictions → {results_csv}")
 
     # Compute and plot MSE convergence
     preds_df["actual"] = preds_df[ID_COL].map(price_dict)
@@ -155,6 +164,10 @@ def main() -> None:
 
     plt.legend()
     plt.tight_layout()
+
+    # Bild als PNG speichern
+    plt.savefig("mse_plot.png", dpi=300, bbox_inches="tight")
+
     plt.show()
 
 if __name__ == "__main__":
