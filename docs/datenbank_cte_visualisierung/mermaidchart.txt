@@ -1,0 +1,80 @@
+%%{ init:{
+  "theme": "base",
+  "flowchart": {
+    "nodeSpacing": 15,
+    "rankSpacing": 25
+  },
+  "themeVariables": {
+    "fontSize": "14px",
+    "edgeLabelBackground": "#E8F2F8",
+    "clusterBkg": "#E8F2F8",
+    "clusterBorder": "#A3BED1"
+  }
+} }%%
+graph LR
+    %% ── Farben ──────────────────────────────────────────────────────────
+    classDef fact fill:#B0C4DE,stroke:#6A8BA3,stroke-width:1px,color:#000;
+    classDef dim  fill:#dae8fc,stroke:#5b83b4,stroke-width:1px,color:#000;
+    classDef poi  fill:#d5e8d4,stroke:#4d8b62,stroke-width:1px,color:#000;
+    classDef proc fill:#f4cccc,stroke:#b22222,stroke-width:1px,color:#000;
+    classDef gem  fill:#fff2cc,stroke:#d3b45f,stroke-width:1px,color:#000;
+
+    %% ── Subgraph: Roh & Gebäude ────────────────────────────────────────
+    subgraph raw["Wohnungsmerkmale"]
+        A1[Immo Inserat]:::dim
+        A2[GWR]:::dim
+    end
+
+    %% ── Subgraph: Gemeindestatistik ─────────────────────────────────────
+    subgraph gem["Gemeindemerkmale"]
+        G1[Raumgliederungen]:::gem
+        G2[Regionalreport]:::gem
+        G3[Steuern]:::gem
+    end
+
+    %% ── Subgraph: Points of Interest ────────────────────────────────────
+    subgraph poi["Individuelle Umgebungsmerkmale"]
+        P1[ÖV-Haltestellen]:::poi
+        P2[IC-Anbindung]:::poi
+        P3[Autobahnknoten]:::poi
+        P4[Schulen]:::poi
+        P5[Seen]:::poi
+    end
+
+    %% ── Batch-Loop pro PLZ (vereinfacht) ───────────────────────────────
+    subgraph loop["Batch pro PLZ"]
+        direction TB
+        L1[Start PLZ]:::proc --> L2[CTE Parameter]:::proc --> L3[Insert / Create]:::proc --> L4[Commit]:::proc
+        L4 --> L5{weitere PLZ?}:::proc
+        L5 -- Ja --> L1
+        L5 -- Nein --> L6[Fertig]:::proc
+    end
+
+    %% ── Faktentabelle ──────────────────────────────────────────────────
+    IMMO[Immo angereichert]:::fact
+
+    %% ── Joins & Lookups ────────────────────────────────────────────────
+    A1 -- plz+strasse+hausnr --> A2
+
+    A2 -- bfs_id --> G1
+    A2 -- bfs_id --> G2
+    A2 -- bfs_id --> G3
+
+    A1 -.nearest.-> P1
+    P1 -.lookup.-> P2
+    A1 -.nearest.-> P3
+    A1 -.nearest.-> P4
+    A1 -.nearest.-> P5
+
+    %% ── ETL-Loads in die Faktentabelle ─────────────────────────────────
+    A1 ==> IMMO
+    A2 ==> IMMO
+    G1 ==> IMMO
+    G2 ==> IMMO
+    G3 ==> IMMO
+    P1 ==> IMMO
+    P2 ==> IMMO
+    P3 ==> IMMO
+    P4 ==> IMMO
+    P5 ==> IMMO
+    L4 ==> IMMO
