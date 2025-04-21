@@ -45,13 +45,13 @@ models:
       - role: "user"
         content: "{prompt}"
 
-  o3-mini:
-    reasoning_effort: "medium"
-    messages:
-      - role: "user"
-        content: "Systemanweisung: {instruction}"
-      - role: "user"
-        content: "{prompt}"
+o3-mini:
+  reasoning_effort: "medium"
+  messages:
+    - role: "user"
+      content: "Systemanweisung: {instruction}"
+    - role: "user"
+      content: "{prompt}"
 
 # -----------------------------------------------------------------------------------------------------
 # LLAMA-API SETTINGS
@@ -69,8 +69,8 @@ prompt_variationen:
 
 # Parameter
 active_variation: few_shots_variationen    # Paramter der zwischen Experiment abc und Experiment mit fewshots wechselt
-abc_variante: abc                          # abc Variation, die für fewshots genutzt wird
-few_shot_variation: embedding              # wenn none, werden alle 3 fewshots varianten durchgführt
-few_shot_length: 3                         # fewshot länge
+abc_variante: abc                    # abc Variation, die für fewshots genutzt wird
+few_shot_variation: embedding            # wenn none, werden alle 3 fewshots varianten durchgführt
+few_shot_length: 4                         # fewshot länge
 
 
