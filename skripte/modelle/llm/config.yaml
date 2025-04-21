@@ -1,66 +1,76 @@
 # config.yaml
 
 # -----------------------------------------------------------------------------------------------------
-# PFADE
+# PFADE 
 # -----------------------------------------------------------------------------------------------------
 data:
   bereinigt: "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
 
 prompts:
   abc_einteilung: "data/meta_daten/abc_einteilung_shap.json"
-  abc_json: "skripte/llm/prompts/prompt_templates/abc_wohnungen.json"
+  abc_json: "skripte/modelle/llm/prompts/prompt_templates/abc_wohnungen.json"
   few_shots:
-    random: "skripte/llm/prompts/prompt_templates/random_fewshots.json"
-    distanz: "skripte/llm/prompts/prompt_templates/distance_fewshots.json"
-    embedding:  "skripte/llm/prompts/prompt_templates/embedding_fewshots.json"
+    random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
+    distanz: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
+    embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
 
 output:
   response_path: "data/immobilienschätzungen/llm/"  
-  logging_path: "skripte/llm/logging/"  
-  few_shots: "skripte/llm/prompts/prompt_templates"
+  logging_path: "skripte/modelle/llm/logging/"  
+  few_shots: "skripte/modelle/llm/prompts/prompt_templates"
 
 env: .env
+
+llama_model_path: "/home/ubuntu/models/Meta-Llama-3-8B-Instruct.Q4_K_M.gguf" 
 # -----------------------------------------------------------------------------------------------------
-# LLM KONFIGURATIONEN
+# Prompttemplate
 # -----------------------------------------------------------------------------------------------------
-models:
-  gpt-4o-mini:
-    temperature: 0
-
-  o3-mini:
-    reasoning_effort: "medium"
-
-
 prompt_templates:
   instruction: |
     Schätze die monatliche Bruttomiete in der Schweiz (CHF). Gib ausschliesslich eine ganze Zahl zurück – keinen Text, keine Währung und keine Formatierung.
+  hinweise:
+    intro: "Zu schätzende Wohnung:"
+    fewshot_hint: "Orientier dich bei deiner Schätzung an diesen Few‑Shot‑Beispielen:"
 
 # -----------------------------------------------------------------------------------------------------
-# Experiment 1 (abc prompting, zero-shot)
+# OPENAI-API SETTINGS
 # -----------------------------------------------------------------------------------------------------
-abc_variationen: [a, ab, abc] 
-# Aufruf im Terminal: python -m skripte.llm.openai.models.open_ai
+models:
+
+  gpt-4o-mini:
+    temperature: 0
+    messages:
+      - role: "system"
+        content: "{instruction}"
+      - role: "user"
+        content: "{prompt}"
+
+  o3-mini:
+    reasoning_effort: "medium"
+    messages:
+      - role: "user"
+        content: "Systemanweisung: {instruction}"
+      - role: "user"
+        content: "{prompt}"
 
 # -----------------------------------------------------------------------------------------------------
-# Experiment 2 (abc prompting, zero-shot)
+# LLAMA-API SETTINGS
 # -----------------------------------------------------------------------------------------------------
-few_shots_variationen: ["random", "distanz", "embedding"]
-# Aufruf im Terminal: python -m skripte.llm.openai.models.open_ai
-
+model:
+  llama:
+    temperature: 0
 # -----------------------------------------------------------------------------------------------------
-# Beispielcode für später
+# PARAMETER ANPASSEN
 # -----------------------------------------------------------------------------------------------------
 prompt_variationen:
   abc_variationen: [a, ab, abc] 
   few_shots_variationen: ["random", "distanz", "embedding"]
 
-active_variation: few_shots_variationen
-few_shot_length: 5
 
-# -----------------------------------------------------------------------------------------------------
-# Experiment 2 (abc prompting, zero-shot)
-# -----------------------------------------------------------------------------------------------------
-few_shot_methode: "embedding"
-few_shot_anzahl: [3,7]
-# Aufruf im Terminal: python -m skripte.llm.openai.models.open_ai
+# Parameter
+active_variation: few_shots_variationen    # Paramter der zwischen Experiment abc und Experiment mit fewshots wechselt
+abc_variante: abc                          # abc Variation, die für fewshots genutzt wird
+few_shot_variation: embedding              # wenn none, werden alle 3 fewshots varianten durchgführt
+few_shot_length: 3                         # fewshot länge
+
 

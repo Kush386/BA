@@ -87,6 +87,51 @@ def build_and_save_results(df_test, df_train, indices, output_json_path, filenam
 
     print(f"Neighbors saved to '{output_path}'.")
 
+    return 
+
+
+def build_and_save_results_with_distances(
+    df_test,
+    df_train,
+    indices,
+    distances,
+    output_json_path,
+    filename
+):
+    """
+    Given the test set, train set, neighbor indices from FAISS and the
+    corresponding distances array, build a dictionary mapping each test
+    surrogate_id to a list of dicts with 'surrogate_id' and 'distance'.
+    Saves to filename_with_distances.json and returns the dict.
+    """
+    result_dict = {}
+
+    # Für jeden Test-Datensatz
+    for i, row in df_test.iterrows():
+        test_surrogate_id = row["surrogate_id"]
+        neighbor_positions = indices[i]
+
+        # Baue Liste von {surrogate_id, distance}
+        few_shots = [
+            {
+                "surrogate_id": int(df_train.iloc[pos]["surrogate_id"]),
+                "distance": float(distances[i, idx])
+            }
+            for idx, pos in enumerate(neighbor_positions)
+        ]
+
+        result_dict[str(test_surrogate_id)] = few_shots
+
+    # Dateiname anpassen
+    name, ext = os.path.splitext(filename)
+    out_name = f"{name}_with_distances{ext}"
+    output_path = os.path.join(output_json_path, out_name)
+
+    # JSON speichern
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(result_dict, f, indent=2, ensure_ascii=False)
+
+    print(f"Results with distances saved to '{output_path}'.")
     return result_dict
 
 

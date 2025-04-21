@@ -1,0 +1,16 @@
+# config.yaml
+
+# -----------------------------------------------------------------------------------------------------
+# PFADE 
+# -----------------------------------------------------------------------------------------------------
+data:
+  bereinigt: "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
+  embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
+  distance: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
+  random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
+  embedding_with_distance: "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots_with_distance.json"
+output:
+  results_path: "data/immobilienschätzungen/brute_force_nearest_neighbor_l2/knn_predictions.csv"  
+
+
+

@@ -32,7 +32,7 @@ EXCLUDE_FEATURES = ["preis", "preis_pro_m2", "strasse", "hausnr", "plz", "gemein
                     "gesamtfläche_in_km2"]
 
 # Neuer Parameter: Ordner zum Speichern der Modelle, Hyperparameter und SHAP-Plots
-MODEL_OUTPUT_DIR = "skripte/basismodell/trainierte_modelle"
+MODEL_OUTPUT_DIR = "skripte/modelle/basismodell/trainierte_modelle"
 
 # Parameter für Optuna (Anzahl an Trials)
 OPTUNA_TRIALS = 50

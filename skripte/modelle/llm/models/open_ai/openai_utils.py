@@ -4,6 +4,9 @@ import pandas as pd
 import os
 import logging
 import logging.handlers
+from openai import OpenAI
+# from llama_cpp import Llama   # Auskommentiert, weil die nur auf dem Server installiert library ist
+from dotenv import load_dotenv
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -42,43 +45,50 @@ def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> s
     return json.dumps(prompt_json, ensure_ascii=False, indent=2)
 
 
+def get_client(env_path: str) -> object:
+    """
+    erstellt den OpenAI Client
+
+    Args:
+        env_path (str): Pfad zur .env-Datei. Nur für openai relevant.
+    Returns:
+        object: Ein OpenAI-Client (openai.OpenAI)^
+    Raises:
+        EnvironmentError: Wenn API-Key nicht gefunden wird).
+
+    """
+    if env_path:
+        load_dotenv(env_path)
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise EnvironmentError("OPENAI_API_KEY nicht in der Umgebung gefunden")
+    
+    return OpenAI(api_key=api_key)
+
+
 def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_key: str) -> str:
     """
-    Führt den Aufruf an das OpenAI-Modell durch und gibt die Antwort zurück.
+    Führt den Aufruf an das entsprechende LLM durch und gibt die Antwort zurück.
     """
 
-    if model_key == 'gpt-4o-mini':
-        completion = client.chat.completions.create(
-            model = model_key,
-            temperature = model_conf["temperature"],
-            messages=[
-                {
-                "role": "system",
-                "content": instruction
-                },
-                {
-                "role": "user",
-                "content": "zu schätzende Wohnung:" + prompt
-                }
-            ],
-        )
-    
-    if model_key == 'o3-mini':
-        completion = client.chat.completions.create(
-            model = model_key,
-            reasoning_effort = model_conf["reasoning_effort"],
-            messages=[
-                {
-                    "role": "user",
-                    "content": "Systemanweisung:" + instruction
-                },
-                {
-                    "role": "user",
-                    "content": "zu schätzende Wohnung:" + prompt
-                }
-            ],
-        )
-    print(prompt)
+    params = {k: v for k, v in model_conf.items() if k != 'messages'}
+    raw_messages = model_conf.get('messages') or []
+
+    messages = [
+        {
+            'role': msg['role'],
+            'content': msg['content'].format(instruction=instruction, prompt=prompt)
+        }
+        for msg in raw_messages
+        ]
+
+    completion = client.chat.completions.create(
+        model = model_key,
+        **params,
+        messages=messages,
+    )
+
     return completion.choices[0].message.content
 
 
@@ -147,7 +157,7 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
     }
 
     # Nur die ersten zwei Einträge zurückgeben
-    # filtered_json = dict(list(filtered_json.items())[:5])
+    filtered_json = dict(list(filtered_json.items())[:1])
 
     return all_json, filtered_json
 
@@ -252,6 +262,44 @@ def _load_json(path: str | Path) -> dict:
     with Path(path).open(encoding="utf-8") as f:
         return json.load(f)
     
+
+def format_final_prompt(
+    fewshot_prompts: list[str],
+    anchor_prompt: str,
+    section_titles: dict[str, str],
+    separator: str = "\n---\n") -> str:
+    """
+
+    Args:
+        fewshot_prompts: Liste von Prompt-Fragmenten (Strings).
+        anchor_prompt: Der zentrale Prompt-Teil, auf den geschätzt wird.
+        section_titles: Mapping für Section-Titel aus config.yaml, z.B.:
+            {
+                "intro": "Zu schätzende Wohnung:",
+                "fewshot_hint": "Orientier dich bei deiner Schätzung an diesen Few‑Shot‑Beispielen:"
+            }
+        separator: Trenner zwischen den Sections (default "\n---\n").
+
+    Returns:
+        Der zusammengefügte Prompt-String.
+    """
+    # Few‑Shot‑Prompts formatieren
+    formatted_fewshots = [
+        f"Beispiel {i+1}:\n{p}"
+        for i, p in enumerate(fewshot_prompts)
+    ]
+
+    # Sections sammeln, nutzt ausschließlich section_titles
+    sections = [
+        section_titles["intro"],
+        anchor_prompt,
+        section_titles["fewshot_hint"],
+        *formatted_fewshots
+    ]
+
+    # Zusammenfügen
+    return separator.join(sections)
+
 
 if __name__ == "__main__":
     # YAML-Konfigurationsdatei laden

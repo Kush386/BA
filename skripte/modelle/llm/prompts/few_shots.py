@@ -4,7 +4,7 @@ import faiss
 from sklearn.preprocessing import StandardScaler
 from scipy.spatial.distance import cdist
 
-from few_shot_utils import train_test_split,  build_and_save_results, load_and_process_data
+from few_shot_utils import train_test_split,  build_and_save_results, load_and_process_data, build_and_save_results_with_distances
 
 
 def scale_features(df_train, df_test):
@@ -73,7 +73,7 @@ def create_latlon_indices(df_train, df_test, few_shot_size):
 
 def main():
     # 1) Load overall config
-    with open("skripte/llm/config.yaml", "r", encoding="utf-8") as file:
+    with open("skripte/modelle/llm/config.yaml", "r", encoding="utf-8") as file:
         config = yaml.safe_load(file)
         # Pfade einlesen
         json_file_path = config["prompts"]["abc_einteilung"]
@@ -84,7 +84,7 @@ def main():
     # 4) Train/Test-Split
     df_train, df_test = train_test_split(df, split_column="split_5000", train_label="train", test_label="test")
 
-    few_shot_size = 7
+    few_shot_size = 32
     # --------------------------------------------------------------
     # Embedding
     # --------------------------------------------------------------
@@ -103,6 +103,15 @@ def main():
 
     # 8) Perform nearest-neighbor search
     distances, nbr_indices = index.search(test_scaled, few_shot_size)
+
+    build_and_save_results_with_distances(
+        df_test,
+        df_train,
+        nbr_indices,
+        distances,
+        out_put_path,
+        "embedding_fewshots_with_distance.json"
+    )
 
     print(nbr_indices)
     build_and_save_results(df_test, df_train, nbr_indices, out_put_path, "embedding_fewshots.json")
