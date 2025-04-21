@@ -157,12 +157,12 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
     }
 
     # Nur die ersten zwei Einträge zurückgeben
-    filtered_json = dict(list(filtered_json.items())[:1])
+    # filtered_json = dict(list(filtered_json.items())[:1])
 
     return all_json, filtered_json
 
 
-def save_responses_csv(row_data: dict, base_dir: str, model_name: str, prompt_version: str) -> None:
+def save_responses_csv(row_data: dict, filename: str) -> None:
     """
     Erstellt (falls noch nicht vorhanden) die Verzeichnisstruktur base_dir/model_name/ und speichert
     den kombinierten response-Datensatz in der CSV-Datei 'responses_{prompt_version}.csv'. Existiert die Datei,
@@ -178,17 +178,11 @@ def save_responses_csv(row_data: dict, base_dir: str, model_name: str, prompt_ve
     - prompt_version: str
         Versionsbezeichnung des Prompts (wird im Dateinamen integriert).
     """
-    # Erstellen des Zielordners
-    model_folder = os.path.join(base_dir, model_name)
-    os.makedirs(model_folder, exist_ok=True)
-    
-    # Erzeugen des Dateipfads
-    output_file = os.path.join(model_folder, f"responses_{prompt_version}.csv")
     
     # Prüfen, ob die CSV-Datei bereits existiert
-    if os.path.exists(output_file):
+    if os.path.exists(filename):
         # Vorhandene Daten laden
-        existing_df = pd.read_csv(output_file, encoding="utf-8")
+        existing_df = pd.read_csv(filename, encoding="utf-8")
         new_df = pd.DataFrame([row_data])
         final_df = pd.concat([existing_df, new_df], ignore_index=True)
     else:
@@ -196,21 +190,18 @@ def save_responses_csv(row_data: dict, base_dir: str, model_name: str, prompt_ve
         final_df = pd.DataFrame([row_data])
     
     # Abspeichern der CSV-Datei
-    final_df.to_csv(output_file, index=False, encoding="utf-8")
-    print(f"Ergebnisse gespeichert in {output_file}")
+    final_df.to_csv(filename, index=False, encoding="utf-8")
+    print(f"Ergebnisse gespeichert in {filename}")
 
 
-def filter_existing_data(data_dict: dict, base_dir: str, model_name: str, prompt_key: str) -> dict:
+def filter_existing_data(data_dict: dict, filename: str) -> dict:
     """
     Prüft, ob bereits ein CSV-File mit gespeicherten Antworten existiert und entfernt
     aus data_dict alle Einträge, deren surrogate_id bereits im File vorhanden sind.
     """
 
-    model_folder = os.path.join(base_dir, model_name)
-    output_file = os.path.join(model_folder, f"responses_{prompt_key}.csv")
-    
-    if os.path.exists(output_file):
-        df_existing = pd.read_csv(output_file, encoding="utf-8")
+    if os.path.exists(filename):
+        df_existing = pd.read_csv(filename, encoding="utf-8")
 
         # In der CSV als surrogate_id gespeicherte Ids abrufen
         existing_ids = set(df_existing["surrogate_id"].astype(str).values)
@@ -299,6 +290,45 @@ def format_final_prompt(
 
     # Zusammenfügen
     return separator.join(sections)
+
+
+def build_experiment_path(
+    base_dir: str,
+    model_name: str,
+    active_prompt_version: str,
+    abc_variante: str,
+    few_shot_variation: str = None,
+    few_shot_length: int = None,
+    extension: str = "csv",) -> str:
+    """
+    Baut aus Deinen Config‑Parametern den Dateipfad zusammen.
+    
+    - base_dir: Hauptordner (z.B. output_response_path)
+    - model_name: z.B. "gpt-4-mini" oder "o3-mini"
+    - active_prompt_version: "abc_variationen" oder "fewshot_variationen"
+    - abc_variante: z.B. "A", "B", "C"
+    - few_shot_variation: ersetzt prompt_version im Dateinamen, wenn gesetzt
+    - few_shot_length: Zahl, wird am Ende mit _<Zahl> angehängt
+    - extension: "json", "csv" o.ä.
+    """
+    # 1) Nur einen Unterordner pro Model
+    folder = os.path.join(base_dir, model_name)
+    os.makedirs(folder, exist_ok=True)
+
+    # 2) Filename je nach aktiver Variante
+    if active_prompt_version == "few_shots_variationen":
+        # prefix ist entweder die konkrete few_shot_variation oder – falls None/leer –
+        # der String "fewshot_variationen"
+        prefix = few_shot_variation if few_shot_variation else active_prompt_version
+        filename = f"{prefix}_{abc_variante}"
+        if few_shot_length is not None:
+            filename = f"{filename}_{few_shot_length}"
+    else:
+        # reine abc-Variante
+        filename = active_prompt_version
+
+    # 3) Endung dranhängen und Pfad zurückgeben
+    return os.path.join(folder, f"{filename}.{extension}")
 
 
 if __name__ == "__main__":

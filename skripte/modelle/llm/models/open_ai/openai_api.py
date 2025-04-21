@@ -3,7 +3,8 @@ import time
 import pandas as pd
 import re
 
-from openai_utils import (build_prompt, 
+from openai_utils import (
+    build_prompt, 
     call_openai, 
     configure_logging, 
     save_responses_csv, 
@@ -11,7 +12,8 @@ from openai_utils import (build_prompt,
     filter_existing_data, 
     load_fewshot_wohnungen,
     format_final_prompt,
-    get_client)
+    get_client,
+    build_experiment_path)
 
 
 def run_prompting(
@@ -27,8 +29,8 @@ def run_prompting(
     csv_path: str,
     few_shot_path: str,
     few_shot_length: int,
-    output_response_path: str,
-    active_prompt_version: str) -> pd.DataFrame:
+    active_prompt_version: str,
+    filename: str) -> pd.DataFrame:
 
     """
     Runs the prompting process for each entry in `data_dict`, constructing the prompt and calling the OpenAI model. 
@@ -44,9 +46,7 @@ def run_prompting(
     # Entfernt alle bereits geprompteten Surro-IDs
     filtered_json = filter_existing_data(
         data_dict=filtered_json, 
-        base_dir=output_response_path,
-        model_name=model_key,
-        prompt_key=active_prompt_version
+        filename=filename,
         )
     
     # loop über alle Testdaten
@@ -86,9 +86,7 @@ def run_prompting(
         # speichert immer alle Zeilen gleichzeitig
         save_responses_csv(
             row_data=responses_combined, 
-            base_dir=output_response_path, 
-            model_name=model_key, 
-            prompt_version=active_prompt_version)
+            filename=filename)
 
             
     end_time = time.time()
@@ -140,6 +138,7 @@ def main():
     active_prompt_version = config["active_variation"]
     prompt_versions = config["prompt_variationen"][active_prompt_version]
     abc_variante = config["abc_variante"]
+    few_shot_variation = config["few_shot_variation"]
     few_shot_length = config["few_shot_length"] 
     # Pfade
     path_abc_json = config["prompts"]["abc_json"]
@@ -157,12 +156,29 @@ def main():
     # -------------------------------------------
     # Prompting Prozess starten
     # -------------------------------------------
+    if active_prompt_version  == "few_shots_variationen":
+        if few_shot_variation != 'alle':
+            prompt_versions = [pv for pv in prompt_versions if pv == few_shot_variation]
+        else:
+            few_shot_variation= None
+
     for model_key, model_conf in models_config.items():
         # Configure logging for each (model_key, version) run
         logger = configure_logging(
             base_dir=output_logging_path, 
             prompt_version=active_prompt_version, 
             model_key=model_key)
+        
+
+        # Filenamen zusammenbasteln
+        filename = build_experiment_path(
+            base_dir=output_response_path,
+            model_name=model_key,
+            active_prompt_version=active_prompt_version,
+            abc_variante=abc_variante,
+            few_shot_variation=few_shot_variation,
+            few_shot_length=few_shot_length
+        )
         
         # Run prompting
         run_prompting(
@@ -178,8 +194,8 @@ def main():
             csv_path=path_bereinigt,
             few_shot_path=few_shot_path,
             few_shot_length=few_shot_length,
-            output_response_path=output_response_path,
-            active_prompt_version=active_prompt_version
+            active_prompt_version=active_prompt_version,
+            filename=filename
         )
     
 
