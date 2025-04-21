@@ -1,5 +1,5 @@
 ################################################################################
-# 1) Pakete laden und Seed setzen
+# 1) Pakete laden
 ################################################################################
 
 library(dplyr)
@@ -10,14 +10,15 @@ library(DataExplorer)
 library(sf)
 library(rnaturalearth)
 library(rnaturalearthdata)
-
-set.seed(420)
+library(jsonlite)
+library(tibble)
 
 ################################################################################
 # 2) Datensatz einlesen
 ################################################################################
 
 immo <- read.csv("../../data/vorläufige_daten/alle_immo_angereichert.csv")
+meta_list <- fromJSON("../../data/meta_daten/abc_einteilung.json")
 
 ################################################################################
 # 3) Erster Überblick über den Datensatz
@@ -244,22 +245,48 @@ print(ergebnis)
 # 8) Korrelation zwischen numerischen Variablen
 ################################################################################
 
-# Unerwünschte Spalten ausschliessen und nur numerische Spalten wählen
+# Beschrifung aus Meta Daten vorbereiten
+mapping_full <- unlist(meta_list)
+keys   <- sapply(strsplit(names(mapping_full), "\\."), tail, 1)
+labels <- as.character(mapping_full)
+meta_data <- tibble(
+  key   = keys,
+  label = labels
+)
+
+# Numerische Daten vorbereiten
 immo_num <- immo %>%
   select(-surrogate_id, -hausnr, -plz, -longitude_4326, -latitude_4326, -egid, -bfs_nr) %>%
   select_if(is.numeric) %>%
-  na.omit()  # Entfernt Zeilen mit fehlenden Werten
+  na.omit()
 
-# Korrelationsmatrix berechnen
+# Korrelation berechnen
 cor_matrix <- cor(immo_num)
 
-# Setze die Grafikparameter so, dass keine Ränder angezeigt werden
-par(mar = c(0, 0, 0, 0))
+# Mapping nur für tatsächlich im Matrix vorhandene Spalten
+mapping <- setNames(
+  meta_data$label[match(colnames(cor_matrix), meta_data$key)],
+  colnames(cor_matrix)
+)
 
-# Korrelationsmatrix mit corrplot visualisieren, ohne Titel
-corrplot(cor_matrix, method = "circle", type = "lower",
-         tl.cex = 0.7, tl.col = "black",
-         mar = c(0, 0, 0, 0))
+# Dimensionen der Matrix direkt umbenennen
+dimnames(cor_matrix) <- list(mapping, mapping)
+
+# Plot erzeugen und speichern
+pdf("corrplot.pdf",
+    width  = 8,
+    height = 8)
+
+par(mar = c(1, 1, 1, 1))
+
+corrplot(cor_matrix,
+         method = "circle",
+         type   = "lower",
+         tl.cex = 0.6,
+         tl.col = "black",
+         cl.cex = 0.7)
+
+dev.off()  # Device schliessen und Datei schreiben
 
 ################################################################################
 # 9) Gruppierte Auswertungen
@@ -334,17 +361,17 @@ cat("Median (test):", median(immo_test$preis, na.rm = TRUE), "\n")
 cat("Mittelwert (test):", mean(immo_test$preis, na.rm = TRUE), "\n")
 
 # Anzahl der Einträge pro Kanton
-tabelle_gesamt <- table(immo$kanton)
-tabelle_test <- table(immo$kanton[immo$split_5000 == "test"])
+levels_kantone <- sort(unique(immo$kanton))
+tabelle_gesamt <- table(factor(immo$kanton, levels = levels_kantone))
+tabelle_test <- table(factor(immo$kanton[immo$split_1000 == "test"], levels = levels_kantone))
 kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
-kombinierte_tabelle[is.na(kombinierte_tabelle)] <- 0
 print(kombinierte_tabelle)
 
 # Anzahl der Einträge nach Typologie_9
-tabelle_gesamt <- table(immo$typologie_9)
-tabelle_test <- table(immo$typologie_9[immo$split_5000 == "test"])
+levels_typo <- sort(unique(immo$typologie_9))
+tabelle_gesamt <- table(factor(immo$typologie_9, levels = levels_typo))
+tabelle_test <- table(factor(immo$typologie_9[immo$split_1000 == "test"], levels = levels_typo))
 kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
-kombinierte_tabelle[is.na(kombinierte_tabelle)] <- 0
 print(kombinierte_tabelle)
 
 # Anzahl der Einträge nach Zimmerkategorie
@@ -356,7 +383,7 @@ immo$zimmergruppe <- cut(
   include.lowest = TRUE
 )
 tabelle_zimmer_gesamt <- table(immo$zimmergruppe)
-tabelle_zimmer_test <- table(immo$zimmergruppe[immo$split_5000 == "test"])
+tabelle_zimmer_test <- table(immo$zimmergruppe[immo$split_1000 == "test"])
 kombinierte_zimmer_tabelle <- cbind(Gesamt = tabelle_zimmer_gesamt, Test = tabelle_zimmer_test)
 kombinierte_zimmer_tabelle[is.na(kombinierte_zimmer_tabelle)] <- 0
 print(kombinierte_zimmer_tabelle)

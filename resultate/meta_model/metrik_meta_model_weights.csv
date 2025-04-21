@@ -1,0 +1,13 @@
+Feature,Weight,Rel_Importance
+gpt-4o-mini_response_a,0.08,0.051
+gpt-4o-mini_response_ab,-0.003,0.002
+gpt-4o-mini_response_abc,-0.059,0.038
+gpt-4o-mini_response_random,-0.013,0.008
+gpt-4o-mini_response_distanz,-0.027,0.017
+gpt-4o-mini_response_embedding,0.625,0.396
+o3-mini_response_a,-0.049,0.031
+o3-mini_response_ab,-0.056,0.035
+o3-mini_response_abc,-0.025,0.016
+xgboost_prediction_a,0.014,0.009
+xgboost_prediction_ab,-0.03,0.019
+xgboost_prediction_abc,0.596,0.378

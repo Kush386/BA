@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,MAPE,Std_Error
+prediction_a,0.56,370.4,315473.17,19.01,561.31
+prediction_ab,0.82,223.71,127038.23,11.07,356.14
+prediction_abc,0.85,207.76,106424.39,10.4,326.0
