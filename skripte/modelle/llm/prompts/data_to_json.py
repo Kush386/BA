@@ -3,7 +3,7 @@ import pandas as pd
 import yaml
 
 # Öffne und lade die YAML-Datei
-with open("skripte/llm/config.yaml", "r") as file:
+with open("skripte/modelle/llm/config.yaml", "r") as file:
     config = yaml.safe_load(file)
 
 # Zugriff auf den Pfad

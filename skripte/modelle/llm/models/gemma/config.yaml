@@ -1,0 +1,66 @@
+# config.yaml
+
+# -----------------------------------------------------------------------------------------------------
+# PFADE 
+# -----------------------------------------------------------------------------------------------------
+data:
+  bereinigt: "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
+
+prompts:
+  abc_einteilung: "data/meta_daten/abc_einteilung_shap.json"
+  abc_json: "skripte/modelle/llm/prompts/prompt_templates/abc_wohnungen.json"
+  few_shots:
+    random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
+    distanz: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
+    embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
+  lampo:
+    base_results: "data/immobilienschätzungen/llm/gpt-4o-mini/embedding_abc_5.csv"
+    class_repr: "skripte/modelle/llm/prompts/prompt_templates/class_repr_lampo.csv"
+
+output:
+  response_path: "data/immobilienschätzungen/llm/"  
+  logging_path: "skripte/modelle/llm/logging/"  
+  few_shots: "skripte/modelle/llm/prompts/prompt_templates"
+  class_repr: "skripte/modelle/llm/prompts/prompt_templates"
+
+# -----------------------------------------------------------------------------------------------------
+# Prompttemplate
+# -----------------------------------------------------------------------------------------------------
+prompt_templates:
+  instruction_zero: |
+    Schätze anhand der gegebenen Attribute die monatliche Bruttomiete (in CHF) für die folgende Wohnung in der Schweiz. 
+    Antworte ausschliesslich im folgenden Format: 
+    Mietpreis: <ZAHL>
+  
+  instruction_few: |
+    Schätze anhand der folgenden Beispielen die monatliche Bruttomiete (in CHF) für die folgende Wohnung in der Schweiz. 
+    Antworte **ausschliesslich** im folgenden Format:
+    Mietpreis: <ZAHL>
+
+
+prompt_templates_class:
+  instruction_class: |
+    Klassifiziere anhand der gegebenen Attribute die monatliche Miete (in CHF) der folgenden Wohnung in der Schweiz.
+    Antworte auschliesslich mit der Klassennummer – keinen Text und keine Formatierung.
+  
+  instruction_lampo: |
+    Gegeben sind zwei Wohnungsbeschreibungen.
+    Entscheide anhand der gegebenen Attribute welche Wohnung teurer ist – Antworte ausschliesslich mit A oder B.
+
+# -----------------------------------------------------------------------------------------------------
+# PARAMETER ANPASSEN
+# -----------------------------------------------------------------------------------------------------
+prompt_variationen:
+  abc_variationen: [a, ab, abc] 
+  few_shots_variationen: ["random", "distanz", "embedding"]
+
+
+# Parameter
+active_variation: abc_variationen   # Paramter der zwischen Experiment abc und Experiment mit fewshots wechselt
+abc_variante: alle                        # abc Variation, die für fewshots genutzt wird
+few_shot_variation: alle                  # wenn none, werden alle 3 fewshots varianten durchgführt
+few_shot_length: 5                        # fewshot länge
+method: regression                        # regression oder klassfikation oder lampo
+
+
+

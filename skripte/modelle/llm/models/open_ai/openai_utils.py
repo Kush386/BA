@@ -2,96 +2,23 @@ import json
 import yaml
 import pandas as pd
 import os
+import ast
+import re
+import math
 import logging
 import logging.handlers
+from copy import deepcopy
 from openai import OpenAI
-# from llama_cpp import Llama   # Auskommentiert, weil die nur auf dem Server installiert library ist
 from dotenv import load_dotenv
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
+from typing import List, Any, Dict
 
 
-def build_prompt(wohnung: dict, scope: str, include_mietpreis: bool = True) -> str:
-    """
-    Erzeugt ein JSON (Dictionary) basierend auf den gewünschten Merkmalen ('a', 'ab', 'abc').
-    
-    wohnung: dict - Ein einzelner Eintrag aus deinem JSON (z.B. wohnungen_json[0])
-    scope: str    - Kann 'a', 'ab' oder 'abc' sein. 
-                    'a': nur Wohnungsmerkmale
-                    'ab': Wohnungs- + Gemeindemerkmale
-                    'abc': Wohnungs- + Gemeinde- + Umgebungsmerkmale
-    include_mietpreis: bool - Wenn True, werden die Felder "Mietpreis in CHF" und 
-                    "Mietpreis pro Quadratmeter Wohnfläche in CHF" im Prompt enthalten.
-                    Andernfalls (False) werden sie entfernt.
-    
-    Returns: dict - Aufbereitetes JSON, das die gewünschten Merkmale enthält.
-    """
-    
-    scope_map = {
-        "a":   ["Wohnungsmerkmale"],
-        "ab":  ["Wohnungsmerkmale", "Gemeindemerkmale"],
-        "abc": ["Wohnungsmerkmale", "Gemeindemerkmale", "Individuelle_Umgebungsmerkmale"]
-    }
-    
-    sections_to_include = scope_map.get(scope, [])
-    removal_keys = set() if include_mietpreis else {"Mietpreis CHF"}
-    
-    prompt_json = {}
-    for section in sections_to_include:
-        if section in wohnung:
-            prompt_json[section] = {key: value for key, value in wohnung[section].items() if key not in removal_keys}
-    
-    return json.dumps(prompt_json, ensure_ascii=False, indent=2)
-
-
-def get_client(env_path: str) -> object:
-    """
-    erstellt den OpenAI Client
-
-    Args:
-        env_path (str): Pfad zur .env-Datei. Nur für openai relevant.
-    Returns:
-        object: Ein OpenAI-Client (openai.OpenAI)^
-    Raises:
-        EnvironmentError: Wenn API-Key nicht gefunden wird).
-
-    """
-    if env_path:
-        load_dotenv(env_path)
-
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        raise EnvironmentError("OPENAI_API_KEY nicht in der Umgebung gefunden")
-    
-    return OpenAI(api_key=api_key)
-
-
-def call_openai(client, instruction: str, prompt: dict, model_conf: dict, model_key: str) -> str:
-    """
-    Führt den Aufruf an das entsprechende LLM durch und gibt die Antwort zurück.
-    """
-
-    params = {k: v for k, v in model_conf.items() if k != 'messages'}
-    raw_messages = model_conf.get('messages') or []
-
-    messages = [
-        {
-            'role': msg['role'],
-            'content': msg['content'].format(instruction=instruction, prompt=prompt)
-        }
-        for msg in raw_messages
-        ]
-
-    completion = client.chat.completions.create(
-        model = model_key,
-        **params,
-        messages=messages,
-    )
-
-    return completion.choices[0].message.content
-
-
+# ========================================================================================================
+# Setup & Daten ------------------------------------------------------------------------------------------
+# ========================================================================================================
 def configure_logging(base_dir: str, prompt_version: str, model_key: str) -> logging.Logger:
     """
     Configure logging with a RotatingFileHandler (max. 10MB per file, 5 backups)
@@ -130,7 +57,7 @@ def configure_logging(base_dir: str, prompt_version: str, model_key: str) -> log
     return logger
 
 
-def load_filtered_json(json_path: str, csv_path: str) -> dict:
+def load_filtered_json(json_path: str, csv_path: str, split: str) -> dict:
     """
     Lädt ein JSON-File und ein CSV-File, filtert das JSON basierend auf IDs
     aus dem Test-Set im CSV, und gibt die ersten zwei Einträge zurück.
@@ -148,7 +75,7 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
 
     # CSV laden und "test"-Einträge filtern
     df = pd.read_csv(csv_path)
-    df_test = df[df["split_1000"] == "test"]
+    df_test = df[df[split] == "test"]
     test_ids = df_test["surrogate_id"].astype(str).tolist()
 
     # JSON nach diesen IDs filtern
@@ -156,8 +83,8 @@ def load_filtered_json(json_path: str, csv_path: str) -> dict:
         key: value for key, value in all_json.items() if key in test_ids
     }
 
-    # Nur die ersten zwei Einträge zurückgeben
-    # filtered_json = dict(list(filtered_json.items())[:1])
+    # Subset selektieren
+    # filtered_json = dict(list(filtered_json.items())[:1000])
 
     return all_json, filtered_json
 
@@ -214,82 +141,22 @@ def filter_existing_data(data_dict: dict, filename: str) -> dict:
         # Falls das File nicht existiert, werden keine Daten entfernt
         print("Keine vorhandene CSV-Datei gefunden, daher wird kein Eintrag entfernt.")
         return data_dict
-
-
-def load_fewshot_wohnungen(version: str, all_json: dict, surrogate_id: int | str, fewshot_paths: dict, few_shot_length: int) -> list[dict]:
-    """
-    Liefert die Wohnungs‑Dicts der Few‑Shot‑Beispiele zur Zielwohnung.
-
-    Parameters
-    ----------
-    version       : 'random' | 'distanz' | 'embedding'
-    all_json      : ungefilterter Datensatz {surrogate_id: wohnung_dict}
-    surrogate_id  : ID der Zielwohnung
-    fewshot_paths : dict mit Dateipfaden: {'random': '…/random_fewshots.json', …}
-    """
-    # 1) richtige Few‑Shot‑Datei bestimmen
-    path = fewshot_paths[version]
-    fewshot_map = _load_json(path)
-
-    # 2) Schlüssel an das JSON‑Format ("14690.0") anpassen
-    key = str(float(surrogate_id))
-
-    # 3) Wohnungs‑Dicts einsammeln
-    wohnungen = []
-    for fs_id in fewshot_map[key][:few_shot_length]:
-        fs_key = str(int(fs_id)) 
-        wohnung = all_json.get(fs_key)
-        if wohnung is None:
-            print(f"Few‑Shot‑ID {fs_id} fehlt im Datensatz – übersprungen.")
-            continue
-        wohnungen.append(wohnung)
-
-    return wohnungen
-
+    
 
 @lru_cache(maxsize=None)
 def _load_json(path: str | Path) -> dict:
     """Liest eine JSON‑Datei genau einmal pro Lauf ein."""
     with Path(path).open(encoding="utf-8") as f:
         return json.load(f)
-    
 
-def format_final_prompt(
-    fewshot_prompts: list[str],
-    anchor_prompt: str,
-    section_titles: dict[str, str],
-    separator: str = "\n---\n") -> str:
-    """
 
-    Args:
-        fewshot_prompts: Liste von Prompt-Fragmenten (Strings).
-        anchor_prompt: Der zentrale Prompt-Teil, auf den geschätzt wird.
-        section_titles: Mapping für Section-Titel aus config.yaml, z.B.:
-            {
-                "intro": "Zu schätzende Wohnung:",
-                "fewshot_hint": "Orientier dich bei deiner Schätzung an diesen Few‑Shot‑Beispielen:"
-            }
-        separator: Trenner zwischen den Sections (default "\n---\n").
-
-    Returns:
-        Der zusammengefügte Prompt-String.
-    """
-    # Few‑Shot‑Prompts formatieren
-    formatted_fewshots = [
-        f"Beispiel {i+1}:\n{p}"
-        for i, p in enumerate(fewshot_prompts)
-    ]
-
-    # Sections sammeln, nutzt ausschließlich section_titles
-    sections = [
-        section_titles["intro"],
-        anchor_prompt,
-        section_titles["fewshot_hint"],
-        *formatted_fewshots
-    ]
-
-    # Zusammenfügen
-    return separator.join(sections)
+def load_price_map(csv_path: str) -> dict:
+    # IDs und Preise als int bzw. float lesen
+    return (
+        pd.read_csv(csv_path, usecols=['surrogate_id', 'preis'], dtype={'surrogate_id': int})
+          .set_index('surrogate_id')['preis']
+          .to_dict()
+    ) 
 
 
 def build_experiment_path(
@@ -297,6 +164,8 @@ def build_experiment_path(
     model_name: str,
     active_prompt_version: str,
     abc_variante: str,
+    method: str,
+    split: str,
     few_shot_variation: str = None,
     few_shot_length: int = None,
     extension: str = "csv",) -> str:
@@ -323,12 +192,303 @@ def build_experiment_path(
         filename = f"{prefix}_{abc_variante}"
         if few_shot_length is not None:
             filename = f"{filename}_{few_shot_length}"
+
     else:
         # reine abc-Variante
         filename = active_prompt_version
 
+    filename = f"{filename}_{method}_{split}"
+
     # 3) Endung dranhängen und Pfad zurückgeben
     return os.path.join(folder, f"{filename}.{extension}")
+
+
+# ========================================================================================================
+# OPENAI -------------------------------------------------------------------------------------------------
+# ========================================================================================================
+def get_client(env_path: str) -> object:
+    """
+    erstellt den OpenAI Client
+
+    Args:
+        env_path (str): Pfad zur .env-Datei. Nur für openai relevant.
+    Returns:
+        object: Ein OpenAI-Client (openai.OpenAI)^
+    Raises:
+        EnvironmentError: Wenn API-Key nicht gefunden wird).
+
+    """
+    if env_path:
+        load_dotenv(env_path)
+
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise EnvironmentError("OPENAI_API_KEY nicht in der Umgebung gefunden")
+    
+    return OpenAI(api_key=api_key)
+
+
+def call_openai(client, prompt: dict, model_conf: dict, model_key: str) -> str:
+    """
+    Führt den Aufruf an das entsprechende LLM durch und gibt die Antwort zurück.
+    """
+
+    params = {k: v for k, v in model_conf.items() if k != 'messages'}
+    
+    messages = [{
+        'role': 'user',
+        'content': prompt  
+    }]
+    
+    completion = client.chat.completions.create(
+        model = model_key,
+        **params,
+        messages=messages,
+    )
+
+    # Rail: return [choice.message.content for choice in completion.choices]
+    # Normal: return completion.choices[0].message.content.strip()
+    return [choice.message.content for choice in completion.choices]
+
+
+# ========================================================================================================
+# Prompt -------------------------------------------------------------------------------------------------
+# ========================================================================================================
+def build_prompt(wohnung: dict, scope: str) -> str:
+    """
+    Baut einen formatierten Prompt-String mit flacher Struktur aus ausgewählten Merkmalen einer Wohnung.
+
+    Parameters
+    ----------
+    wohnung : dict
+        Ein Dictionary, das einen Wohnungsdatensatz enthält.
+    scope : str
+        Gibt an, welche Sektionen ins Prompt übernommen werden:
+        'a'   = nur Wohnungsmerkmale
+        'ab'  = Wohnungs- und Gemeindemerkmale
+        'abc' = alle drei Merkmalsgruppen
+    """
+
+    scope_map = {
+        "a":   ["Wohnungsmerkmale"],
+        "ab":  ["Wohnungsmerkmale", "Gemeindemerkmale"],
+        "abc": ["Wohnungsmerkmale", "Gemeindemerkmale", "Individuelle_Umgebungsmerkmale"],
+    }
+
+    # Flache Zusammenführung aller relevanten Teilbereiche
+    merged = {}
+    for section in scope_map[scope]:
+        merged.update(wohnung.get(section, {}))
+
+    # Formatierung ohne Hochkommas um Keys
+    lines = [f"{key}: {value}" for key, value in merged.items()]
+    return "\n".join(lines)
+
+
+def format_final_prompt(
+    instruction_text: str,
+    fewshot_prompts: list[str],
+    anchor_prompt: str):
+    """
+    Args:
+        fewshot_prompts: Liste von Prompt-Fragmenten (Strings).
+        anchor_prompt: Der zentrale Prompt-Teil, auf den geschätzt wird.
+        section_titles: Mapping für Section-Titel aus config.yaml, z.B.:
+            {
+                "intro": "Zu schätzende Wohnung:",
+                "fewshot_hint": "Orientier dich bei deiner Schätzung an diesen Few‑Shot‑Beispielen:"
+            }
+        separator: Trenner zwischen den Sections (default "\n---\n").
+
+    Returns:
+        Der zusammengefügte Prompt-String.
+    """
+    blocks = []
+    blocks.append(instruction_text)
+    blocks.append("Zu schätzende Wohnung:")
+    blocks.append("{\n" + anchor_prompt + "\n}")
+
+    blocks.append("Orientier dich bei deiner Schätzung an den folgenden Beispielen:")
+    # Few‑Shot‑Prompts formatieren
+    formatted_fewshots = [
+        f"Beispiel {i+1}:\n{{\n{p}\n}}"
+        for i, p in enumerate(fewshot_prompts)
+    ]
+
+    blocks.extend(formatted_fewshots)
+
+    return "\n\n".join(blocks)
+
+
+def load_fewshot_wohnungen(
+        version: str, 
+        all_json: dict, 
+        surrogate_id: int | str, 
+        fewshot_paths: dict, 
+        few_shot_length: int,
+        price_map: dict) -> list[dict]:
+    """
+    Liefert die Wohnungs‑Dicts der Few‑Shot‑Beispiele zur Zielwohnung.
+
+    Parameters
+    ----------
+    version       : 'random' | 'distanz' | 'embedding'
+    all_json      : ungefilterter Datensatz {surrogate_id: wohnung_dict}
+    surrogate_id  : ID der Zielwohnung
+    fewshot_paths : dict mit Dateipfaden: {'random': '…/random_fewshots.json', …}
+    """
+    # 1) richtige Few‑Shot‑Datei bestimmen
+    path = fewshot_paths[version]
+    fewshot_map = _load_json(path)
+
+    # 2) Schlüssel 
+    key = str(surrogate_id)
+
+    # 3) Wohnungs‑Dicts einsammeln
+    wohnungen = []
+    for fs_id in fewshot_map[key][:few_shot_length]:
+        fs_key = str(int(fs_id)) 
+
+         # Original unangetastet lassen
+        src = all_json.get(fs_key)
+        w = deepcopy(src)                     
+
+        # ---- Mietpreis anhängen ------------------------------------------
+        preis = price_map.get(fs_key)
+        wm_alt = w.get("Wohnungsmerkmale", {})
+        w["Wohnungsmerkmale"] = {"Mietpreis CHF": preis, **wm_alt}
+
+        # ---- speichern -------------------------------
+        wohnungen.append(w)
+
+    return wohnungen
+
+
+# ========================================================================================================
+# LAMPO --------------------------------------------------------------------------------------------------
+# ========================================================================================================
+def load_all_class_representatives(
+        repr_df: pd.DataFrame,
+        all_json: dict,
+        price_map: dict,
+        add_price: bool = True
+) -> dict:
+    """
+    Gibt ein Dict {klasse: wohnung_dict} aller Repräsentanten zurück.
+    Wenn add_price=True, wird der Preis aus price_map im gleichen Stil wie in load_fewshot_wohnungen ergänzt.
+    """
+    class_repr = {}
+
+    for _, row in repr_df.iterrows():
+        cls = int(row["price_class"])
+        fs_key = str(int(row["surrogate_id"]))
+
+        src = all_json.get(fs_key)
+        if not src:
+            continue
+
+        w = deepcopy(src)
+
+        if add_price:
+            preis = price_map.get(fs_key)
+            wm_alt = w.get("Wohnungsmerkmale", {})
+            w["Wohnungsmerkmale"] = {"Mietpreis CHF": preis, **wm_alt}
+
+        class_repr[cls] = w
+
+    return class_repr
+
+
+def get_base_class(base_results_df: pd.DataFrame, surrogate_id: Any) -> int:
+    """
+    Berechnet für eine gegebene surrogate_id:
+      1) Parsen der Spalte 'response_embedding'
+      2) Mittelwertbildung der numerischen Werte
+      3) Zuordnung in Klassen 1–31, wobei
+         Klasse k  <=>  (k*250) < Preis ≤ ((k+1)*250)
+
+    Args:
+        base_results_df: DataFrame mit Spalten ['surrogate_id','response_embedding']
+        surrogate_id:   Zu suchender Key
+
+    Returns:
+        int: Klasse in [1 … 31]
+    """
+    row = base_results_df.loc[base_results_df['surrogate_id'].astype(str).str.strip() == str(surrogate_id).strip()]
+    
+    if row.empty:
+        raise ValueError(f"surrogate_id {surrogate_id} nicht gefunden.")
+    
+    values = ast.literal_eval(row.iloc[0]['response_embedding'])
+    mean_price = sum(map(float, values)) / len(values)
+
+    # Fix: -1, damit 1950 -> ceil(1950/250)=8 → 8-1 = 7
+    cls = math.ceil(mean_price / 250) - 1
+    cls = max(1, min(cls, 31))
+    return cls
+
+
+def get_classes_ids_for_context(
+    base_class: int,
+    class_repr_df: pd.DataFrame,
+    window: int = 4
+) -> List[Any]:
+    """
+    Wählt aus dem class_repr_df für eine Base-Klasse bis zu `window` Nachbarn unterhalb
+    und oberhalb sowie die Base-Klasse selbst aus (insgesamt bis zu 2*window+1 IDs).
+
+    Args:
+        base_class:     Integer zwischen 1 und max(class_repr_df['class'])
+        class_repr_df:  DataFrame mit Spalten ['surrogate_id','class']
+        window:         Anzahl der Nachbarn unter/oberhalb (Standard 4)
+
+    Returns:
+        List[Any]: Liste der ausgewählten surrogate_ids, sortiert nach Klasse aufsteigend
+    """
+    # Sicherstellen, dass base_class in den Grenzen liegt
+    # Grenzen bestimmen, damit wir nicht unter Klasse 1 oder über die max-Klasse hinausgehen
+
+    min_class = class_repr_df['price_class'].min()
+    max_class = class_repr_df['price_class'].max()
+    lower = max(min_class, base_class - window)
+    upper = min(max_class, base_class + window)
+
+    # Nur Klassen im gültigen Intervall, inklusive der Base-Klasse selbst
+    df = class_repr_df[class_repr_df['price_class'].between(lower, upper)].copy()
+
+    # Abstand zur Base-Klasse berechnen und sortieren
+    df['dist'] = (df['price_class'] - base_class).abs()
+    df = df.sort_values(['dist', 'price_class']).head(2*window + 1)
+
+    # Endgültig nach Klasse aufsteigend ausgeben
+    df = df.sort_values('price_class')
+    return df['price_class'].tolist()
+
+
+def format_final_prompt_lampo(
+        wohnung_a: List[dict],
+        wohnung_b: List[dict],
+        instruction: str) -> str:
+    """
+    Zeigt die Klasse mit lokaler ID, listet alle Interval-Beschreibungen auf,
+    gibt eine Orientierung an den Few-Shot-Beispielen und zeigt diese Beispiele.
+    """
+    blocks = []
+    
+    # base prompt
+    blocks.append(instruction)
+
+    """
+    # Anchor Prompt
+    blocks.append("Wohnung A:\n{\n" + wohnung_a + "\n}")
+    blocks.append("Wohnung B:\n{\n" + wohnung_b + "\n}")
+    """
+
+    # swaped 
+    blocks.append("Wohnung A:\n{\n" + wohnung_b + "\n}")
+    blocks.append("Wohnung B:\n{\n" + wohnung_a + "\n}")
+
+    return "\n\n".join(blocks)
 
 
 if __name__ == "__main__":

@@ -72,7 +72,7 @@ def build_and_save_results(df_test, df_train, indices, output_json_path, filenam
     """
     result_dict = {}
     for i, row in df_test.iterrows():
-        test_surrogate_id = row["surrogate_id"]
+        test_surrogate_id = int(row["surrogate_id"])
         neighbor_indices = indices[i]
         
         # Retrieve neighbor surrogate_ids
@@ -108,7 +108,7 @@ def build_and_save_results_with_distances(
 
     # Für jeden Test-Datensatz
     for i, row in df_test.iterrows():
-        test_surrogate_id = row["surrogate_id"]
+        test_surrogate_id = int(row["surrogate_id"])
         neighbor_positions = indices[i]
 
         # Baue Liste von {surrogate_id, distance}

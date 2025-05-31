@@ -62,11 +62,6 @@ def weighted_median(values: np.ndarray, weights: np.ndarray) -> float:
     cutoff = weights.sum() / 2.0
     return values[np.searchsorted(cumulative, cutoff)]
 
-def filter_weighted_k(df: pd.DataFrame, k_value: int = 4) -> pd.DataFrame:
-    """Filter predictions for a given k and return DataFrame with surrogate_id and weighted mean."""
-    filtered = df[df["k"] == k_value].copy()
-    return filtered[[ID_COL, "pred_wmean"]].rename(columns={"pred_wmean": "embedding_weighted_mean"})
-
 # ── main─────────────────────────────────────────────────────────
 def main() -> None:
     cfg = load_cfg(CONFIG_PATH)
@@ -80,7 +75,7 @@ def main() -> None:
     df[ID_COL] = pd.to_numeric(df[ID_COL], errors="coerce").astype(int)
     df = df.set_index(ID_COL)
 
-    test_ids = df.loc[df["split_1000"] == "test"].index.tolist()
+    test_ids = df.loc[df["split_5000"] == "test"].index.tolist()
     price_dict = df[PRICE_COL].to_dict()
 
     emb_neighbors = load_neighbors_with_distance(emb_json)
@@ -124,18 +119,32 @@ def main() -> None:
 
     preds_df = pd.DataFrame(rows)
 
-    # Filter for k=4 weighted mean and save
-    filtered_df = filter_weighted_k(preds_df, k_value=4)
-    filtered_df.to_csv(results_csv, index=False, encoding="utf‑8")
-    print(f"Saved filtered k=4 weighted predictions → {results_csv}")
+   
+
+    # Save mean and weighted mean for k=3,5,10
+    target_ks = [3, 5, 10]
+    filtered = preds_df[preds_df["k"].isin(target_ks)].copy()
+
+    # Pivot to wide format
+    pivoted = filtered.pivot(index=ID_COL, columns="k")[["pred_mean", "pred_wmean"]]
+
+    # Rename columns to match required output
+    pivoted.columns = [f"k{k}_{'weighted_mean' if stat == 'pred_wmean' else 'mean'}"
+                    for stat, k in pivoted.columns]
+
+    # Reset index and save
+    pivoted = pivoted.reset_index()
+    pivoted.to_csv(results_csv, index=False, encoding="utf-8")
+    print(f"Saved mean/weighted_mean predictions for k=3,5,10 → {results_csv}")
 
     # Compute and plot MSE convergence
     preds_df["actual"] = preds_df[ID_COL].map(price_dict)
-    def mse_per_k(df: pd.DataFrame, col: str) -> pd.Series:
-        return ((df[col] - df["actual"])**2).groupby(df["k"]).mean().rename(col)
-
-    mse_df = pd.concat(
-        [mse_per_k(preds_df, c) for c in ["pred_mean", "pred_median", "pred_wmean", "pred_wmedian"]],
+    
+    def mae_per_k(df: pd.DataFrame, col: str) -> pd.Series:
+        return (df[col] - df["actual"]).abs().groupby(df["k"]).mean().rename(col)
+    
+    mae_df = pd.concat(
+        [mae_per_k(preds_df, c) for c in ["pred_mean", "pred_median", "pred_wmean", "pred_wmedian"]],
         axis=1
     ).reset_index()
 
@@ -147,13 +156,13 @@ def main() -> None:
         "pred_wmedian":("-",  "Median gewichtet"),
     }
     for col, (ls, label) in style_map.items():
-        plt.plot(mse_df["k"], mse_df[col], linestyle=ls, marker="o", label=label)
+        plt.plot(mae_df["k"], mae_df[col], linestyle=ls, marker="o", label=label)
 
     plt.xlim(1, max_k)
     ticks = [1] + list(range(5, max_k+1, 5))
     plt.xticks(ticks)
     plt.xlabel("Anzahl Nachbarn")
-    plt.ylabel("Mean Squared Error")
+    plt.ylabel("Mean Absolute Error [MAE]")
     plt.grid(True)
 
     # wissenschaftliche Notation ausschalten

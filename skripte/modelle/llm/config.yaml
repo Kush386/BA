@@ -13,11 +13,15 @@ prompts:
     random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
     distanz: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
     embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
+  lampo:
+    base_results: "data/immobilienschätzungen/llm/gpt-4o-mini/embedding_abc_5.csv"
+    class_repr: "skripte/modelle/llm/prompts/prompt_templates/class_repr_lampo.csv"
 
 output:
   response_path: "data/immobilienschätzungen/llm/"  
   logging_path: "skripte/modelle/llm/logging/"  
   few_shots: "skripte/modelle/llm/prompts/prompt_templates"
+  class_repr: "skripte/modelle/llm/prompts/prompt_templates"
 
 env: .env
 
@@ -26,33 +30,31 @@ llama_model_path: "/home/ubuntu/models/Meta-Llama-3-8B-Instruct.Q4_K_M.gguf"
 # Prompttemplate
 # -----------------------------------------------------------------------------------------------------
 prompt_templates:
+  instruction_zero: |
+    Schätze anhand der gegebenen Attribute die monatliche Bruttomiete (in CHF) für die folgende Wohnung in der Schweiz. 
+    Gib ausschliesslich eine ganze Zahl zurück – keinen Text, keine Währung und keine Formatierung.
+
+  instruction_few: |
+    Schätze die monatliche Bruttomiete (in CHF) für die folgende Wohnung in der Schweiz. 
+    Gib ausschliesslich eine ganze Zahl zurück – keinen Text, keine Währung und keine Formatierung.
+
+
+prompt_templates_lampo:
   instruction: |
-    Schätze die monatliche Bruttomiete in der Schweiz (CHF). Gib ausschliesslich eine ganze Zahl zurück – keinen Text, keine Währung und keine Formatierung.
-  hinweise:
-    intro: "Zu schätzende Wohnung:"
-    fewshot_hint: "Orientier dich bei deiner Schätzung an diesen Few‑Shot‑Beispielen:"
+    Gegeben sind zwei Wohnungsbeschreibungen.
+    Entscheide anhand der gegebenen Attribute welche Wohnung teurer ist – Antworte ausschliesslich mit A oder B.
 
 # -----------------------------------------------------------------------------------------------------
 # OPENAI-API SETTINGS
 # -----------------------------------------------------------------------------------------------------
 models:
-
   gpt-4o-mini:
-    temperature: 0
-    messages:
-      - role: "system"
-        content: "{instruction}"
-      - role: "user"
-        content: "{prompt}"
+    temperature: 1
+    n: 16  # Anzahl der zu generierenden Antworten
+
 
 o3-mini:
   reasoning_effort: "medium"
-  messages:
-    - role: "user"
-      content: "Systemanweisung: {instruction}"
-    - role: "user"
-      content: "{prompt}"
-
 # -----------------------------------------------------------------------------------------------------
 # LLAMA-API SETTINGS
 # -----------------------------------------------------------------------------------------------------
@@ -69,8 +71,11 @@ prompt_variationen:
 
 # Parameter
 active_variation: few_shots_variationen    # Paramter der zwischen Experiment abc und Experiment mit fewshots wechselt
-abc_variante: abc                    # abc Variation, die für fewshots genutzt wird
-few_shot_variation: embedding            # wenn none, werden alle 3 fewshots varianten durchgführt
-few_shot_length: 4                         # fewshot länge
+abc_variante: abc                          # abc Variation, die für fewshots genutzt wird
+few_shot_variation: embedding              # wenn none, werden alle 3 fewshots varianten durchgführt
+few_shot_length: 5                         # fewshot länge
+method: regression                         # regression oder klassfikation oder lampo
+split: split_5000                          # split_5000 oder split_1000
+
 
 

@@ -1,6 +1,5 @@
 {
     "Wohnungsmerkmale": {
-		"preis": "Mietpreis CHF",
         "fläche": "Wohnfläche [m²]",
         "zimmeranzahl": "Zimmer",
         "baujahr": "Baujahr",

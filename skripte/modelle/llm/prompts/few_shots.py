@@ -81,6 +81,7 @@ def main():
         out_put_path = config["output"]["few_shots"]
 
     df = load_and_process_data(json_file_path, csv_file_path)
+
     # 4) Train/Test-Split
     df_train, df_test = train_test_split(df, split_column="split_5000", train_label="train", test_label="test")
 
