@@ -152,16 +152,16 @@ def train_and_evaluate_model(model_label, feature_categories, train_data, test_d
     os.makedirs(model_folder, exist_ok=True)
     
     # Speichern des Modells
-    model_path = os.path.join(model_folder, "model.xgb")
+    model_path = os.path.join(model_folder, "model_5000_all.xgb")
     model.save_model(model_path)
     print(f"Modell {model_label} gespeichert in: {model_path}")
     
     # Speichern der Hyperparameter (verwende best_params_final statt best_params)
-    hyperparams_path = os.path.join(model_folder, f"hyperparams_{model_label}.json")
+    hyperparams_path = os.path.join(model_folder, f"hyperparams_{model_label}_5000_all.json")
     with open(hyperparams_path, "w", encoding=config.JSON_ENCODING) as f:
         json.dump(best_params_final, f, indent=4, ensure_ascii=False)
     print(f"Hyperparameter für Modell {model_label} gespeichert in: {hyperparams_path}")
-    
+    """
     # Berechnung der SHAP-Werte (auf den Trainingsdaten)
     explainer = shap.TreeExplainer(model)
     shap_values = explainer.shap_values(X_train)
@@ -196,7 +196,7 @@ def train_and_evaluate_model(model_label, feature_categories, train_data, test_d
     plt.savefig(shap_plot_path)
     plt.close()
     print(f"SHAP-Plot für Modell {model_label} gespeichert in: {shap_plot_path}")
-
+    """
     return pd.Series(np.round(y_test_pred, 0).astype(int), index=test_data.index)
 
 # ============================================================================
@@ -209,8 +209,8 @@ with open(config.JSON_PATH, 'r', encoding=config.JSON_ENCODING) as f:
     meta = json.load(f)
 
 # 2. Aufteilen in Training und Test (basierend auf der Spalte 'split_1000')
-train_data = data[data["split_1000"] == "train"]
-test_data = data[data["split_1000"] == "test"]
+train_data = data[data["split_5000"] == "train"]
+test_data = data[data["split_5000"] == "test"]
 
 # 3. Definiere, welche Modelle trainiert werden sollen sowie deren Feature-Kategorien:
 models_to_train = {
@@ -237,9 +237,9 @@ result_df['prediction_ab'] = predictions["B"]
 result_df['prediction_abc'] = predictions["C"]
 
 # Speichern des Ergebnis-DataFrames
-result_df.to_csv(config.RESULT_OUTPUT_PATH, index=False, encoding=config.CSV_ENCODING)
-print("Die finalen Vorhersagen wurden gespeichert in:", config.RESULT_OUTPUT_PATH)
-
+result_df.to_csv(config.RESULT_OUTPUT_PATH_5000_ALL, index=False, encoding=config.CSV_ENCODING)
+print("Die finalen Vorhersagen wurden gespeichert in:", config.RESULT_OUTPUT_PATH_5000_ALL)
+"""
 # 5. Zusätzliche Meta-Daten der verwendeten Variablen (basierend auf aggregierten SHAP-Werten)
 aggregated_shap_final = {}
 # Wir aggregieren über alle Kategorien aus der vollständigen FEATURE_CATEGORIES-Liste
@@ -258,3 +258,4 @@ for category, variables in meta.items():
 with open(config.JSON_OUTPUT_PATH, 'w', encoding=config.JSON_ENCODING) as f:
     json.dump(meta_used, f, indent=4, ensure_ascii=False)
 print("Die Meta-Daten der verwendeten Variablen wurden gespeichert in:", config.JSON_OUTPUT_PATH)
+"""

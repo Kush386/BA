@@ -12,7 +12,7 @@ import config
 
 def compute_metrics(df_results: pd.DataFrame, df_immo_subset: pd.DataFrame) -> (pd.DataFrame, int):
     """
-    Berechnet für jede Vorherspalgespalte die gängigen Metriken gegen den echten Preis.
+    Berechnet für jede Vorherspalte die gängigen Metriken gegen den echten Preis.
     Gibt das Metrik-DataFrame und die Anzahl der verwendeten Datensätze zurück.
     """
     df_joined = pd.merge(df_results, df_immo_subset, on='surrogate_id', how='left')
@@ -24,14 +24,30 @@ def compute_metrics(df_results: pd.DataFrame, df_immo_subset: pd.DataFrame) -> (
 
     metrics_data = []
     for col in prediction_columns:
-        errors = df_joined[col] - df_joined['preis']
+        y_true = df_joined['preis']
+        y_pred = df_joined[col]
+
+        signed_errors = y_pred - y_true
+        abs_errors = np.abs(signed_errors)
+
+        percent_errors = 100 * signed_errors / y_true
+        abs_percent_errors = 100 * abs_errors / y_true
+
+        mse = mean_squared_error(y_true, y_pred)
+        rmse = np.sqrt(mse)
+
         metrics_data.append({
             'Prompt': col,
-            'R2': r2_score(df_joined['preis'], df_joined[col]),
-            'MAE': mean_absolute_error(df_joined['preis'], df_joined[col]),
-            'MSE': mean_squared_error(df_joined['preis'], df_joined[col]),
-            'MAPE': np.mean(np.abs(errors / df_joined['preis'])) * 100,
-            'Std_Error': np.std(errors)
+            'R2': r2_score(y_true, y_pred),
+            'MAE': mean_absolute_error(y_true, y_pred),
+            'MSE': mse,
+            'RMSE': rmse,
+            'MAPE': np.mean(abs_percent_errors),
+            'Std_Error': np.std(signed_errors),
+            'Mean_Signed_Error': np.mean(signed_errors),
+            'Mean_Absolute_Error': np.mean(abs_errors),
+            'Mean_Signed_Percent_Error': np.mean(percent_errors),
+            'Mean_Absolute_Percent_Error': np.mean(abs_percent_errors)
         })
 
     df_metrics = pd.DataFrame(metrics_data)
@@ -80,17 +96,24 @@ def compute_metrics_by_category(
             for cat_value, grp in df_joined.groupby(category):
                 if grp.empty:
                     continue
+
+                # Fehler berechnen
                 errs = grp[prompt] - grp['preis']
+
+                # Gewünschte Metrik ermitteln
                 if metric_name == 'MAPE':
                     val = np.mean(np.abs(errs / grp['preis'])) * 100
                 elif metric_name == 'MAE':
                     val = mean_absolute_error(grp['preis'], grp[prompt])
                 elif metric_name == 'MSE':
                     val = mean_squared_error(grp['preis'], grp[prompt])
+                elif metric_name == 'RMSE':
+                    val = np.sqrt(mean_squared_error(grp['preis'], grp[prompt]))
                 elif metric_name == 'R2':
                     val = r2_score(grp['preis'], grp[prompt])
                 else:
                     raise ValueError(f"Unbekannte Metrik: {metric_name}")
+
                 records.append({
                     'Prompt': prompt,
                     category: cat_value,
@@ -170,14 +193,14 @@ def compute_metrics_by_category(
         plt.close(fig)
 
 
-def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0.1):
+def compute_meta_model(result_files, df_immo_subset, selected_features, weight_threshold: float = 0.1):
     """
-    Trainiert ein Meta‑Modell (nested CV Ridge) auf Basis aller Modelle mit exakt 1000 Datensätzen.
-    Speichert Meta‑Metriken, Feature‑Gewichte und Kategorie‑Plots im META_MODEL_OUTPUT‑Ordner.
-    Berücksichtigt am Ende nur die Modelle, deren Anteil an der Summe der absoluten Gewichte
-    mindestens `weight_threshold` beträgt.
+    Trainiert ein Meta-Modell (nested CV Ridge) auf Basis der angegebenen Features (Spaltennamen),
+    verwendet nur Modelle mit exakt 5000 Datensätzen. Speichert Meta-Metriken, Feature-Gewichte und
+    Kategorie-Plots im META_MODEL_OUTPUT-Ordner. Nur Features mit Gewicht >= `weight_threshold` Anteil
+    werden am Ende berücksichtigt.
     """
-    # 1) Alle Kandidaten‑DataFrames sammeln
+    # 1) Alle Kandidaten-DataFrames sammeln
     meta_frames = []
     for file_path in result_files:
         df = pd.read_csv(file_path)
@@ -186,7 +209,7 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
         cols = pred_cols + ['preis']
         df_joined[cols] = df_joined[cols].apply(pd.to_numeric, errors='coerce')
         df_joined = df_joined.dropna(subset=cols)
-        if df_joined.shape[0] != 1000:
+        if df_joined.shape[0] != 5000:
             continue
 
         folder = os.path.basename(os.path.dirname(file_path))
@@ -195,7 +218,7 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
         meta_frames.append(df_renamed[['surrogate_id', 'preis'] + list(rename_map.values())])
 
     if not meta_frames:
-        print("Keine Datensätze mit genau 1000 Zeilen für Meta‑Modell gefunden.")
+        print("Keine Datensätze mit genau 5000 Zeilen für Meta‑Modell gefunden.")
         return None
 
     # 2) Innerer Merge aller Meta‑Frames
@@ -203,11 +226,23 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
     for mf in meta_frames[1:]:
         df_meta = pd.merge(df_meta, mf, on=['surrogate_id', 'preis'], how='inner')
 
-    feature_names = [c for c in df_meta.columns if c not in ['surrogate_id', 'preis']]
-    X = df_meta[feature_names].values
+    print("\n🔍 Verfügbare Spalten im finalen Meta-Frame (5000er Dateien):")
+    for col in df_meta.columns:
+        if col not in ['surrogate_id', 'preis']:
+            print(" -", col)
+
+
+    # 3) Nur die explizit gewählten Features verwenden
+    available_features = [c for c in df_meta.columns if c not in ['surrogate_id', 'preis']]
+    used_features = [f for f in selected_features if f in available_features]
+    if not used_features:
+        print("Keine der ausgewählten Features vorhanden.")
+        return None
+
+    X = df_meta[used_features].values
     y = df_meta['preis'].values
 
-    # 3) Nested CV RidgeCV
+    # 4) Nested CV RidgeCV
     outer_cv = KFold(n_splits=5, shuffle=True, random_state=42)
     alphas = [0.01, 0.1, 1.0, 10.0, 100.0]
     mses, best_model = [], None
@@ -222,8 +257,8 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
 
     print(f"Meta‑Modell CV MSE: {np.mean(mses):.2f} ± {np.std(mses):.2f}")
 
-    # 4) Gewichte & Selektion
-    weights = dict(zip(feature_names, best_model.coef_))
+    # 5) Gewichte & Selektion
+    weights = dict(zip(used_features, best_model.coef_))
     abs_sum = sum(abs(w) for w in weights.values())
     rel_importances = {f: abs(w)/abs_sum for f, w in weights.items()}
     selected = [f for f, rel in rel_importances.items() if rel >= weight_threshold]
@@ -232,20 +267,24 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
     for f in selected:
         print(f"  {f}: Gewicht={weights[f]:.3f}, Anteil={rel_importances[f]:.2%}")
 
-    # 5) Meta‑Vorhersagen auf gesamter Datenmenge
+    # 6) Meta‑Vorhersagen auf gesamter Datenmenge
     y_full_pred = best_model.predict(X)
     df_meta_results = pd.DataFrame({
         'surrogate_id': df_meta['surrogate_id'],
         'meta_model': y_full_pred
     })
 
-    # 6) Metriken speichern
+    # 7) Metriken speichern
     errors = y_full_pred - y
+    mse_meta = mean_squared_error(y, y_full_pred)
+    rmse_meta = np.sqrt(mse_meta)
+
     meta_metrics = pd.DataFrame([{
         'Prompt': 'meta_model',
         'R2': r2_score(y, y_full_pred),
         'MAE': mean_absolute_error(y, y_full_pred),
-        'MSE': mean_squared_error(y, y_full_pred),
+        'MSE': mse_meta,
+        'RMSE': rmse_meta,
         'MAPE': np.mean(np.abs(errors / y)) * 100,
         'Std_Error': np.std(errors)
     }]).round(2)
@@ -255,9 +294,9 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
     meta_metrics.to_csv(meta_path, index=False)
     print(f"Meta‑Modell Metriken gespeichert unter: {meta_path}")
 
-    # 7) Feature‑Gewichte speichern
+    # 8) Feature‑Gewichte speichern
     df_weights = pd.DataFrame([
-        {'Feature': f, 'Weight': round(weights[f],3), 'Rel_Importance': round(rel_importances[f],3)}
+        {'Feature': f, 'Weight': round(weights[f], 3), 'Rel_Importance': round(rel_importances[f], 3)}
         for f in weights
     ])
     df_weights.to_csv(
@@ -265,8 +304,7 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
         index=False
     )
 
-    # 8) Plots fürs Meta‑Modell nach Kategorien
-    #   Wir benötigen das volle Immobilien‑DataFrame:
+    # 9) Kategorie-Plots erzeugen
     df_immo = pd.read_csv(config.IN_IMMO_PATH)
     meta_csv = f"{config.METRIC_PREFIX}meta_model.csv"
     compute_metrics_by_category(
@@ -280,12 +318,96 @@ def compute_meta_model(result_files, df_immo_subset, weight_threshold: float = 0
     return {f: weights[f] for f in selected}
 
 
+def build_error_overview(
+    result_root: str,
+    in_immo_path: str,
+    out_dir: str,
+    top_n: int = 50,
+    criterion: str = "mean_abs"
+):
+    """
+    Erzeugt eine Excel-Datei mit den Top-N surrogate_id nach
+    durchschnittlichem absoluten Fehler.
+    Enthält:
+     - surrogate_id
+     - preis
+     - zimmeranzahl, fläche, typologie_9, kanton
+     - err_<Modell> (signierter Fehler für jedes Modell)
+    """
+    import glob
+    import os
+    import pandas as pd
+    import numpy as np
+
+    # 1) True-Werte + Metadaten einlesen
+    df_immo = pd.read_csv(in_immo_path)[
+        ["surrogate_id", "preis", "zimmeranzahl", "fläche", "typologie_9", "kanton"]
+    ]
+
+    # 2) Alle Result-CSVs einlesen und Vorhersagespalten umbenennen
+    dfs = []
+    for file_path in glob.glob(os.path.join(result_root, "**", "*.csv"), recursive=True):
+        basename = os.path.splitext(os.path.basename(file_path))[0]
+        folder = os.path.basename(os.path.dirname(file_path))
+        df = pd.read_csv(file_path)
+        pred_cols = [c for c in df.columns if c != "surrogate_id"]
+        rename_map = {c: f"{basename}_{folder}_{c}" for c in pred_cols}
+        df = df.rename(columns=rename_map)
+        dfs.append(df)
+
+    # 3) Zusammenführen aller Vorhersagen auf surrogate_id
+    df_all = dfs[0]
+    for df in dfs[1:]:
+        df_all = pd.merge(df_all, df, on="surrogate_id", how="inner")
+
+    # 4) True-Preis + Metadaten anhängen
+    df_all = pd.merge(df_all, df_immo, on="surrogate_id", how="left")
+
+    # 5) Alle relevanten Spalten auf numerisch zwingen (Strings → NaN)
+    df_all['preis'] = pd.to_numeric(df_all['preis'], errors='coerce')
+    model_cols = [
+        c for c in df_all.columns
+        if c not in ["surrogate_id", "preis", "zimmeranzahl", "fläche", "typologie_9", "kanton"]
+    ]
+    df_all[model_cols] = df_all[model_cols].apply(pd.to_numeric, errors='coerce')
+
+    # 6) Fehler-Spalten anlegen (signiert)
+    for col in model_cols:
+        df_all[f"err_{col}"] = df_all[col] - df_all["preis"]
+    err_cols = [f"err_{c}" for c in model_cols]
+
+    # 7) Auswahlkriterium berechnen (nur mean_abs)
+    if criterion == "mean_abs":
+        df_all["score"] = df_all[err_cols].abs().mean(axis=1)
+    else:
+        raise ValueError("Nur 'mean_abs' als Kriterium unterstützt.")
+
+    # 8) Top N auswählen
+    df_top = df_all.sort_values("score", ascending=False).head(top_n)
+
+    # 9) Spalten für Ausgabe: ID, Preis, Metadaten + Fehler-Spalten
+    cols_to_save = [
+        "surrogate_id", "preis", "zimmeranzahl", "fläche", "typologie_9", "kanton"
+    ] + err_cols
+    df_top = df_top[cols_to_save]
+
+    # 10) Als Excel speichern
+    os.makedirs(out_dir, exist_ok=True)
+    out_path = os.path.join(out_dir, f"top{top_n}_fehleruebersicht.xlsx")
+    df_top.to_excel(out_path, index=False)
+    print(f"[build_error_overview] Excel gespeichert unter: {out_path}")
 
 def main():
+    os.makedirs(config.META_MODEL_OUTPUT, exist_ok=True)
     df_immo = pd.read_csv(config.IN_IMMO_PATH)
     df_immo_subset = df_immo[['surrogate_id', 'preis']]
     pattern = os.path.join(config.RESULTS_ROOT, '**', '*.csv')
-    result_files = glob.glob(pattern, recursive=True)
+    all_files = glob.glob(pattern, recursive=True)
+    # Alle Dateien, deren Dateiname mit einem der Prefixe in EXCLUDE_PREFIXES beginnt, entfernen
+    result_files = [
+        f for f in all_files
+        if not any(os.path.basename(f).startswith(prefix) for prefix in config.EXCLUDE_PREFIXES)
+    ]
 
     if not result_files:
         print(f"Keine CSV-Dateien im Verzeichnis '{config.RESULTS_ROOT}' gefunden.")
@@ -321,8 +443,29 @@ def main():
             metric_name=config.DEFAULT_METRIC
         )
 
+    # Fehlertabelle für die 50 IDs mit dem höchsten mittleren Fehler
+    build_error_overview(
+        result_root = config.RESULTS_ROOT,
+        in_immo_path = config.IN_IMMO_PATH,
+        out_dir      = os.path.join(config.RESULTS_OUTPUT_ROOT, "fehleranalyse"),
+        top_n        = 50,
+        criterion    = "mean_abs"
+    )
+
     # Meta-Modell-Funktion aufrufen
-    compute_meta_model(result_files, df_immo_subset)
+    selected_features = [
+    'xgboost_abc',
+    'faiss_k5_mean',
+    'faiss_k10_weighted_mean',
+    'gpt-4o-mini_mean'
+    ]
+
+    compute_meta_model(
+        result_files=result_files,
+        df_immo_subset=df_immo[['surrogate_id', 'preis']],
+        selected_features=selected_features,
+        weight_threshold=0.1
+    )
 
 
 if __name__ == "__main__":

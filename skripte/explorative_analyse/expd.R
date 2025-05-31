@@ -12,6 +12,10 @@ library(rnaturalearth)
 library(rnaturalearthdata)
 library(jsonlite)
 library(tibble)
+library(purrr)
+library(knitr)
+library(stringr)
+library(ggtext)
 
 ################################################################################
 # 2) Datensatz einlesen
@@ -178,25 +182,36 @@ swiss_cantons <- ne_states(country = "Switzerland", returnclass = "sf")
 #    Hier wird davon ausgegangen, dass in swiss_cantons die Kantonskürzel in der Spalte "postal" stehen.
 swiss_cantons <- merge(swiss_cantons, kanton_counts, by.x = "postal", by.y = "kanton", all.x = TRUE)
 
-# 4. Erstelle den Plot: Die Füllfarbe (fill) bestimmt die Anzahl (count) der Immobilien.
-ggplot(swiss_cantons) +
+# 4. Erstelle den Plot und speichere ihn in einem Objekt
+plot <- ggplot(swiss_cantons) +
   geom_sf(aes(fill = count)) +
   scale_fill_viridis_c(option = "plasma", na.value = "grey90") +
-  labs(fill = "Anzahl") +  # Kein Titel hier
+  labs(fill = "Anzahl") +
   theme_minimal() +
   theme(
-    plot.title = element_blank(),    # entfernt den Titel
-    axis.title = element_blank(),    # entfernt Achsentitel
-    axis.text = element_blank(),     # entfernt Achsenbeschriftungen
-    axis.ticks = element_blank(),    # entfernt Achsenstriche
-    panel.grid = element_blank()     # entfernt Rasterlinien
+    plot.title = element_blank(),
+    axis.title = element_blank(),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    panel.grid = element_blank()
   )
+
+# 5. Speichere den Plot als PNG
+ggsave(
+  "schweizerkarte_immobilien_anzahl.png",
+  plot = plot,
+  width = 8,
+  height = 6,
+  dpi = 300,
+  units = "in",
+  limitsize = FALSE
+)
 
 ################################################################################
 # 7) Bivariate Analysen
 ################################################################################
 
-# Preis im Jahr 2024 und 2025
+# Verteilung Quadratmeterpreis 2024 und 2025
 # Filtere die Daten und benenne die Gruppen um
 filtered_immo <- immo %>%
   filter(datenquelle %in% c("alle_immo_2024", "alle_immo_2025")) %>%
@@ -208,38 +223,44 @@ stats <- filtered_immo %>%
   summarise(
     median = median(preis_pro_m2, na.rm = TRUE),
     mean   = mean(preis_pro_m2, na.rm = TRUE)
+  ) %>%
+  mutate(
+    median_str = formatC(median, format = "f", digits = 2),
+    mean_str   = formatC(mean, format = "f", digits = 2),
+    # Baue fett-formatierte Labels (Wort + Zahl fett)
+    label = str_glue("<b>Median:</b> <b>{median_str}</b><br><b>Mean:</b> <b>{mean_str}</b>")
   )
 
-# Erstelle das Histogramm mit verbesserter Formatierung
-ggplot(filtered_immo, aes(x = preis_pro_m2, fill = jahr)) +
+# Erstelle das Histogramm-Plot-Objekt
+preis_plot <- ggplot(filtered_immo, aes(x = preis_pro_m2, fill = jahr)) +
   geom_histogram(alpha = 0.7, position = "identity", bins = 30, color = "black") +
   facet_wrap(~ jahr, scales = "free_y") +
-  geom_text(
+  geom_richtext(  # NEU: für HTML-Markup
     data = stats,
     mapping = aes(
       x = Inf, y = Inf,
-      label = paste("Median:", round(median, 2), "\nMean:", round(mean, 2))
+      label = label
     ),
     hjust = 1.1, vjust = 1.1,
     color = "black",
     size = 4,
-    fontface = "bold",
-    inherit.aes = FALSE
+    fill = NA, label.color = NA,  # kein Hintergrund, kein Rahmen
+    family = "mono"
   ) +
   theme_minimal(base_size = 14) +
-  labs(x = "Preis pro Quadratmeter", y = "Anzahl") +
-  theme(legend.position = "none")
-
-# Mietpreis pro Quadratmeter nach Zimmergrösse
-ergebnis <- immo %>%
-  group_by(zimmeranzahl) %>%
-  summarise(
-    anzahl       = n(),  # Anzahl der Beobachtungen pro Gruppe
-    durchschnitt = mean(preis_pro_m2, na.rm = TRUE),  # Durchschnitt berechnen
-    median       = median(preis_pro_m2, na.rm = TRUE)   # Median berechnen
+  labs(x = "Preis pro Quadratmeter", y = "Anzahl Wohnungen") +
+  theme(
+    legend.position = "none",
+    strip.text = element_text(size = 16, face = "bold")
   )
 
-print(ergebnis)
+# Speichere den Plot als PNG-Datei
+ggsave(
+  filename = "preis_pro_m2_histogramm.png",
+  plot = preis_plot,
+  width = 8, height = 4, dpi = 300,
+  bg = "white"
+)
 
 ################################################################################
 # 8) Korrelation zwischen numerischen Variablen
@@ -308,9 +329,39 @@ ggplot(immo_median, aes(x = reorder(typologie_9, median_preis_pro_m2), y = media
   labs(x = "Typologie", 
        y = "Median Preis pro Quadratmeter")
 
+
+# Gruppierung und Berechnung des Medians für preis_pro_m2 nach kanton
+immo_median <- immo %>%
+  group_by(kanton) %>%
+  summarise(
+    median_preis_pro_m2 = median(preis_pro_m2, na.rm = TRUE),
+    count = n()
+  ) %>%
+  arrange(desc(median_preis_pro_m2))
+
+# Visualisierung: Balkendiagramm des Medians
+ggplot(immo_median, aes(x = reorder(kanton, median_preis_pro_m2), y = median_preis_pro_m2)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +  # Labels werden so besser lesbar
+  labs(x = "Kanton", 
+       y = "Median Preis pro Quadratmeter")
+
 ################################################################################
 # 10) Train-Test-Split definieren
 ################################################################################
+
+# Mit zusätzlichen train Daten, aber gleichen test Daten spliten
+# immo_klein <- read.csv("../../data/bereinigte_daten/immobilien/alle_immo_angereichert.csv")
+# immo$surrogate_id <- as.character(immo$surrogate_id)
+# immo_klein$surrogate_id <- as.character(immo_klein$surrogate_id)
+#for (split_name in c("split_5000", "split_1000", "split_100")) {
+#  # Erzeuge named vector: surrogate_id → Split-Wert
+#  split_vector <- setNames(immo_klein[[split_name]], immo_klein$surrogate_id)
+#  immo[[split_name]] <- "train"
+#  matching <- immo$surrogate_id %in% names(split_vector)
+#  immo[[split_name]][matching] <- split_vector[immo$surrogate_id[matching]]
+#  cat(split_name, "Verteilung:\n")
+#  print(table(immo[[split_name]]))}
 
 # Seed für Reproduzierbarkeit setzen
 set.seed(123)
@@ -353,28 +404,27 @@ table(immo$split_100)
 # 11) Train-Test-Split Verteilung
 ################################################################################
 
-# Mittelwert und Median
-cat("Median (alle):", median(immo$preis, na.rm = TRUE), "\n")
-cat("Mittelwert (alle):", mean(immo$preis, na.rm = TRUE), "\n")
-immo_test <- subset(immo, split_1000 == "test")
-cat("Median (test):", median(immo_test$preis, na.rm = TRUE), "\n")
-cat("Mittelwert (test):", mean(immo_test$preis, na.rm = TRUE), "\n")
+# Mittelwert und Median (Train)
+immo_train <- subset(immo, split_1000 == "train")
+cat("Median (train):", median(immo_train$preis, na.rm = TRUE), "\n")
+cat("Mittelwert (train):", mean(immo_train$preis, na.rm = TRUE), "\n")
 
-# Anzahl der Einträge pro Kanton
+
+# Anzahl der Einträge pro Kanton (Train vs Test)
 levels_kantone <- sort(unique(immo$kanton))
-tabelle_gesamt <- table(factor(immo$kanton, levels = levels_kantone))
+tabelle_train <- table(factor(immo$kanton[immo$split_1000 == "train"], levels = levels_kantone))
 tabelle_test <- table(factor(immo$kanton[immo$split_1000 == "test"], levels = levels_kantone))
-kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
+kombinierte_tabelle <- cbind(Train = tabelle_train, Test = tabelle_test)
 print(kombinierte_tabelle)
 
-# Anzahl der Einträge nach Typologie_9
+# Anzahl der Einträge nach Typologie_9 (Train vs Test)
 levels_typo <- sort(unique(immo$typologie_9))
-tabelle_gesamt <- table(factor(immo$typologie_9, levels = levels_typo))
+tabelle_train <- table(factor(immo$typologie_9[immo$split_1000 == "train"], levels = levels_typo))
 tabelle_test <- table(factor(immo$typologie_9[immo$split_1000 == "test"], levels = levels_typo))
-kombinierte_tabelle <- cbind(Gesamt = tabelle_gesamt, Test = tabelle_test)
+kombinierte_tabelle <- cbind(Train = tabelle_train, Test = tabelle_test)
 print(kombinierte_tabelle)
 
-# Anzahl der Einträge nach Zimmerkategorie
+# Anzahl der Einträge nach Zimmerkategorie (Train vs Test)
 immo$zimmergruppe <- cut(
   immo$zimmer, 
   breaks = c(0.5, 1.5, 4.5, Inf),
@@ -382,9 +432,9 @@ immo$zimmergruppe <- cut(
   right = TRUE,
   include.lowest = TRUE
 )
-tabelle_zimmer_gesamt <- table(immo$zimmergruppe)
+tabelle_zimmer_train <- table(immo$zimmergruppe[immo$split_1000 == "train"])
 tabelle_zimmer_test <- table(immo$zimmergruppe[immo$split_1000 == "test"])
-kombinierte_zimmer_tabelle <- cbind(Gesamt = tabelle_zimmer_gesamt, Test = tabelle_zimmer_test)
+kombinierte_zimmer_tabelle <- cbind(Train = tabelle_zimmer_train, Test = tabelle_zimmer_test)
 kombinierte_zimmer_tabelle[is.na(kombinierte_zimmer_tabelle)] <- 0
 print(kombinierte_zimmer_tabelle)
 
@@ -394,3 +444,65 @@ print(kombinierte_zimmer_tabelle)
 
 # Speichern des Dataframes als CSV mit Zeilennamen
 write.csv(immo, file = "../../data/bereinigte_daten/immobilien/alle_immo_angereichert.csv", row.names = FALSE)
+
+################################################################################
+# 13) BA Anhand der Datenübersicht erstellen
+################################################################################
+
+# 1) Numerische Kennzahlen
+numeric_vars <- immo %>% select(where(is.numeric))
+
+numeric_summary <- numeric_vars %>%
+  summarise(across(everything(),
+                   list(
+                     min     = ~min(.  , na.rm = TRUE),
+                     q1      = ~quantile(., .25, na.rm = TRUE),
+                     median  = ~median(.   , na.rm = TRUE),
+                     mean    = ~mean(., na.rm = TRUE),
+                     q3      = ~quantile(., .75, na.rm = TRUE),
+                     max     = ~max(.  , na.rm = TRUE),
+                     sd      = ~sd(., na.rm = TRUE),
+                     missing = ~sum(is.na(.))
+                   )
+  )) %>%
+  pivot_longer(
+    cols       = everything(),
+    names_to   = c("variable", "stat"),
+    names_pattern = "(.*)_(.*)$"
+  ) %>%
+  pivot_wider(
+    names_from  = stat,
+    values_from = value
+  )
+
+# 2) Kategoriale Kennzahlen
+cat_vars <- immo %>%
+  select(where(~ is.character(.) || is.factor(.))) %>%
+  names()
+
+categorical_summary <- map_df(cat_vars, function(varname) {
+  vec      <- immo[[varname]]
+  freq_tab <- table(vec, useNA = "ifany")
+  # Anzahl eindeutiger, nicht-NA-Ausprägungen
+  n_levels <- length(unique(vec[!is.na(vec)]))
+  # bei ≤30 Levels Liste mit (Level (n=Häufigkeit))
+  levels_list <- if (n_levels <= 30) {
+    paste0(
+      names(freq_tab)[!is.na(names(freq_tab))],
+      " (n=", freq_tab[!is.na(names(freq_tab))], ")",
+      collapse = "; "
+    )
+  } else {
+    NA_character_
+  }
+  tibble(
+    variable = varname,
+    n_levels = n_levels,
+    missing  = sum(is.na(vec)),
+    levels   = levels_list
+  )
+})
+
+# Abspeichern
+write.csv(numeric_summary,      "../../data/vorläufige_daten/numeric_summary.csv",      row.names = FALSE)
+write.csv(categorical_summary,  "../../data/vorläufige_daten/categorical_summary.csv",  row.names = FALSE)

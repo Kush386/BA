@@ -1,5 +1,5 @@
 # Pfad zur CSV-Datenquelle
-CSV_PATH = "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
+CSV_PATH = "data/bereinigte_daten/immobilien/20250529_alle_immo_angereichert.csv"
 
 # Pfad zur JSON-Datei mit den Metadaten
 JSON_PATH = "data/meta_daten/abc_einteilung.json"
@@ -8,7 +8,10 @@ JSON_PATH = "data/meta_daten/abc_einteilung.json"
 JSON_OUTPUT_PATH = "data/meta_daten/abc_einteilung_shap.json"
 
 # Pfad zum speichern der Resultaten (finaler Output-Pfad)
-RESULT_OUTPUT_PATH = "data/immobilienschätzungen/xgboost/run_1000.csv"
+RESULT_OUTPUT_PATH_1000 = "data/immobilienschätzungen/regression/xgboost/run_1000.csv"
+RESULT_OUTPUT_PATH_1000_ALL = "data/immobilienschätzungen/regression/xgboost/run_1000_all.csv"
+RESULT_OUTPUT_PATH_5000 = "data/immobilienschätzungen/regression/xgboost/run_5000.csv"
+RESULT_OUTPUT_PATH_5000_ALL = "data/immobilienschätzungen/regression/xgboost/run_5000_all.csv"
 
 # Encoding-Einstellungen
 CSV_ENCODING = "utf-8"

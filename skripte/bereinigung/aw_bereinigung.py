@@ -3,7 +3,7 @@ import os
 import re
 import config
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, date
 import csv
 
 def setup_pandas_display_options():
@@ -163,20 +163,39 @@ def process_folder(folder: Path):
         raise ValueError(f"Fehler: Der Median der Preise für '{ordnername}' liegt über {config.MEDIAN_THRESHOLD}!")
 
 def get_folders_to_process():
-    """Ermittelt basierend auf dem PROCESS_MODE die zu verarbeitenden Ordner."""
+    """Ermittelt basierend auf PROCESS_MODE die zu verarbeitenden Ordner."""
     input_base_path = Path(config.INPUT_IMMO_BASE_PATH)
+    # Alle Unterordner sammeln
     all_folders = [folder for folder in input_base_path.iterdir() if folder.is_dir()]
+
+    # Sortiere nach Datum (älteste zuerst), fallback auf Name
+    try:
+        all_folders = sorted(
+            all_folders,
+            key=lambda f: datetime.strptime(f.name, '%Y-%m-%d')
+        )
+    except ValueError:
+        all_folders = sorted(all_folders, key=lambda f: f.name)
+
+    today_str = date.today().strftime('%Y-%m-%d')
+
     if config.PROCESS_MODE.lower() == 'daily':
-        try:
-            latest_folder = max(all_folders, key=lambda f: datetime.strptime(f.name, '%Y-%m-%d'))
-            print(f"Verarbeite nur den neuesten Ordner: {latest_folder.name}")
-            return [latest_folder]
-        except Exception as e:
-            print("Fehler beim Ermitteln des neuesten Ordners:", e)
-            return all_folders
+        # Nur den Ordner mit heutigem Datum verarbeiten
+        today_folder = input_base_path / today_str
+        if today_folder.exists() and today_folder.is_dir():
+            print(f"Verarbeite nur den heutigen Ordner: {today_str}")
+            return [today_folder]
+        else:
+            print(f"Heutiger Ordner '{today_str}' nicht gefunden. Keine Verarbeitung.")
+            return []
+
     else:
-        print("Verarbeite alle Ordner.")
-        return all_folders
+        # Alle außer dem heutigen Ordner verarbeiten
+        folders = [f for f in all_folders if f.name != today_str]
+        print("Verarbeite alle Ordner (älteste zuerst), heutiges Datum ausgeschlossen:")
+        for folder in folders:
+            print(f"  - {folder.name}")
+        return folders
 
 def main():
     setup_pandas_display_options()

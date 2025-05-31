@@ -3,7 +3,7 @@ import os
 # Parameter für den Verarbeitungsmodus:
 # "initial" = Alle Ordner werden verarbeitet
 # "daily"   = Nur der Ordner mit dem aktuellsten Datum wird verarbeitet
-PROCESS_MODE = 'initial'  # oder 'daily'
+PROCESS_MODE = 'daily'  # oder 'daily'
 
 # Median-Grenze: Wird ein berechneter Median über diesem Wert gefunden, wird ein Fehler ausgelöst.
 MEDIAN_THRESHOLD = 2000

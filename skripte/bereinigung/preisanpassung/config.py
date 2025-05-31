@@ -10,9 +10,9 @@ BASE_PATHS = [
 ALLOWED_FILES = {"mieten_wohnung_bereinigt.csv", "wohnungen.csv"}
 
 # Ausgabepfade für die ersten Verarbeitungsschritte
-OUTPUT_INCONSISTENT = "skripte/bereinigung/preisanpassung/inkonsistente_eintraege.csv"
-OUTPUT_MODE_PRICE   = "skripte/bereinigung/preisanpassung/richtige_eintraege.csv"
+OUTPUT_INCONSISTENT = "skripte/bereinigung/preisanpassung/20250529_inkonsistente_eintraege.csv"
+OUTPUT_MODE_PRICE   = "skripte/bereinigung/preisanpassung/20250529_richtige_eintraege.csv"
 
 # Pfade für den Datenexport
-DATENGRUNDLAGE_EXPORT = "data/rohdaten/datengrundlage_datenbank_export/alle_immo_angereichert.csv"
-OUTPUT_ENRICHED       = "data/vorläufige_daten/alle_immo_angereichert.csv"
+DATENGRUNDLAGE_EXPORT = "data/rohdaten/datengrundlage_datenbank_export/20250529_alle_immo_angereichert.csv"
+OUTPUT_ENRICHED       = "data/vorläufige_daten/20250529_alle_immo_angereichert.csv"

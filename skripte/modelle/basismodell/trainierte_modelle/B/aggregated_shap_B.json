@@ -1,0 +1,17 @@
+{
+    "fläche": 325.0940856933594,
+    "zimmeranzahl": 95.75088500976562,
+    "baujahr": 94.35893249511719,
+    "anzahl_geschosse": 22.253767013549805,
+    "anzahl_wohnungen": 33.80340576171875,
+    "wärmeerzeuger_heizung": 22.437065636273474,
+    "wärmeerzeuger_warmwasser": 19.57076533138752,
+    "leerwohnungs_ziffer": 61.27901840209961,
+    "steuerfuss_total": 49.79497528076172,
+    "anzahl_einwohner": 90.31034851074219,
+    "bevölkerungsdichte_pro_km2": 56.08585739135742,
+    "ausländer_in_prozent": 26.709718704223633,
+    "alter_20_64_jahre_in_prozent": 37.82242965698242,
+    "typologie_9": 123.74522024393082,
+    "kanton": 180.14937980473042
+}
