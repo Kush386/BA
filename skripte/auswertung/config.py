@@ -5,7 +5,6 @@ IN_IMMO_PATH = "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
 RESULTS_ROOT = "data/immobilienschätzungen"
 
 # Prefix für die zu lesenden Dateien und für die Ausgabedateien
-FILE_PREFIX = "responses_"
 METRIC_PREFIX = "metrik_"
 
 # Wurzelverzeichnis, in dem Plots und Metriken abgelegt werden sollen

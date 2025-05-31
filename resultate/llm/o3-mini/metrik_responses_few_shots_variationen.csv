@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,MAPE,Std_Error
+response_random,0.37,430.97,384258.03,22.58,618.67
+response_distanz,0.66,275.2,207699.17,14.36,455.71
+response_embedding,0.72,255.87,169480.05,13.35,411.22
