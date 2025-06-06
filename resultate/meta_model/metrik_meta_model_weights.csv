@@ -1,0 +1,5 @@
+Feature,Weight,Rel_Importance
+xgboost_prediction_abc_meta,0.822,0.702
+faiss_k10_weighted_mean,0.106,0.09
+gpt-4o-mini_mean_meta,-0.051,0.043
+gpt-4o-mini_response_distanz,0.193,0.165

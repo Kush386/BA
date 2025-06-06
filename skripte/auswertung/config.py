@@ -1,3 +1,6 @@
+import os
+import glob
+
 # Pfad zu den Immobilien Rohdaten
 IN_IMMO_PATH = "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
 
@@ -36,3 +39,28 @@ ERGEBNIS_PFAD = "resultate/llm/gpt-4o-mini"
 
 # Pfad LAMPO Antworten
 LAMPO_PATH = "data/immobilienschätzungen/lampo/abc_variationen_lampo_ohne_preis_a.csv"
+
+# Top 3 Modelle
+BASE_DIR = os.path.join("data", "immobilienschätzungen", "regression")
+
+TARGET_FILES = {
+    "xgboost": "xgboost_48k_split_5000.csv",
+    "faiss": "faiss_48k_split_5000.csv",
+    "gpt_4o_mini": "aggr_listen_antworten_lagemass_few_shot_16_48k_split_5000.csv"
+}
+
+def find_file_paths(base_dir, targets):
+    found_paths = {}
+    for model, filename in targets.items():
+        pattern = os.path.join(base_dir, "**", filename)
+        matches = glob.glob(pattern, recursive=True)
+        if matches:
+            found_paths[model] = matches[0]
+        else:
+            found_paths[model] = None
+    return found_paths
+
+FILE_PATHS = find_file_paths(BASE_DIR, TARGET_FILES)
+
+# Attribute die nach SHAP modelliert wurden
+JSON_SHAP = "data/meta_daten/abc_einteilung_shap.json"
