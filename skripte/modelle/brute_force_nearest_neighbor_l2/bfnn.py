@@ -44,26 +44,35 @@ def load_neighbor_ids(path: Path | str) -> Dict[int, List[int]]:
     return cleaned
 
 
-def mse_per_k(df: pd.DataFrame, pred_col: str) -> pd.Series:
-    """Return a *Series* with k as index and the MSE for *pred_col*."""
-    return ((df[pred_col] - df["actual"]) ** 2).groupby(df["k"]).mean().rename(pred_col)
+def mae_per_k(df: pd.DataFrame, pred_col: str) -> pd.Series:
+    return (df[pred_col] - df["actual"]).abs().groupby(df["k"]).mean().rename(pred_col)
+
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────
 def main() -> None:
     # ── Paths from config ────────────────────────────────────────────────
     cfg         = load_cfg(CONFIG_PATH)
-    csv_path    = Path(cfg["data"]["bereinigt"])
+    csv_path    = Path(cfg["data"]["bereinigt"]) # Alter Datensatz
     emb_path    = Path(cfg["data"]["embedding"])
     dist_path   = Path(cfg["data"]["distance"])
     rand_path   = Path(cfg["data"]["random"])
+    
+    """"
+    csv_path    = Path(cfg["data"]["bereinigt_20250529"]) 
+    emb_path    = Path(cfg["data"]["embedding_20250529"])
+    dist_path   = Path(cfg["data"]["distance_20250529"])
+    rand_path   = Path(cfg["data"]["random_20250529"])
+    """
+    plot_dir = Path(cfg["output"]["plots"])
+    plot_path = plot_dir / "mae_plot.png"
 
     # ── Load base dataframe ───────────────────────────────────────────────
     df = pd.read_csv(csv_path)
     df[ID_COL] = pd.to_numeric(df[ID_COL], errors="coerce").astype(int)
     df = df.set_index(ID_COL)
 
-    test_ids   = df.loc[df["split_1000"] == "test"].index.tolist()
+    test_ids   = df.loc[df["split_5000"] == "test"].index.tolist()
     price_dict = df[PRICE_COL].to_dict()
 
     # ── Load neighbour lists ──────────────────────────────────────────────
@@ -114,9 +123,9 @@ def main() -> None:
     preds_df = pd.DataFrame(rows)
     preds_df["actual"] = preds_df[ID_COL].map(price_dict)
 
-    # ── MSE table ─────────────────────────────────────────────────────────
-    mse_df = pd.concat([
-        mse_per_k(preds_df, c)
+    # ── MAE table ─────────────────────────────────────────────────────────
+    mae_df = pd.concat([
+        mae_per_k(preds_df, c)
         for c in [
             "pred_mean_emb", "pred_med_emb",
             "pred_mean_dist", "pred_med_dist",
@@ -135,14 +144,14 @@ def main() -> None:
         "pred_med_rand":  ("-", "Median Random"),
     }
     for col, (ls, label) in style.items():
-        plt.plot(mse_df["k"], mse_df[col], linestyle=ls, marker="o", label=label)
+        plt.plot(mae_df["k"], mae_df[col], linestyle=ls, marker="o", label=label)
 
     plt.xlim(1, max_k)
     # Nur Ticks bei 1, 5, 10, 15, … bis max_k
     ticks = [1] + list(range(5, max_k+1, 5))
     plt.xticks(ticks)
     plt.xlabel("Anzahl Nachbarn")
-    plt.ylabel("Mean Squared Error")
+    plt.ylabel("Mean Absolute Error [MAE]")
     plt.grid(True)
 
     # wissenschaftliche Notation ausschalten
@@ -153,6 +162,11 @@ def main() -> None:
 
     plt.legend()
     plt.tight_layout()
+
+    plot_dir.mkdir(parents=True, exist_ok=True)
+    plt.savefig(plot_path, dpi=300, bbox_inches="tight")
+    print(f"MAE-Plot gespeichert unter: {plot_path}")
+
     plt.show()
 
 

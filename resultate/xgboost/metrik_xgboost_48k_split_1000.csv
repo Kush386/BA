@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+prediction_a,0.58,364.88,304591.43,551.9,18.79,551.86,-6.07,364.88,5.27,18.79
+prediction_ab,0.82,220.05,132778.37,364.39,10.88,363.74,-21.66,220.05,1.31,10.88
+prediction_abc,0.85,203.36,110806.53,332.88,10.21,332.59,-13.78,203.36,1.47,10.21

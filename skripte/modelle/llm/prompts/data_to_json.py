@@ -7,7 +7,8 @@ with open("skripte/modelle/llm/config.yaml", "r") as file:
     config = yaml.safe_load(file)
 
 # Zugriff auf den Pfad
-pfad_bereinigt = config["data"]["bereinigt"]
+# pfad_bereinigt = config["data"]["bereinigt"]
+pfad_bereinigt = config["data"]["bereinigt_20250529"] 
 pfad_abc = config["prompts"]["abc_einteilung"]
 
 # Einlesen der CSV-Datei als DataFrame
@@ -71,7 +72,7 @@ for index, row in df.iterrows():
 # --------------------------------------------------------------------
 
 # Pfad zur Ausgabedatei aus der YAML-Konfiguration
-ausgabedatei = config["prompts"]["abc_json"]
+ausgabedatei = config["prompts"]["abc_json_20250529"]
 
 with open(ausgabedatei, "w", encoding="utf-8") as f:
     json.dump(ergebnis, f, ensure_ascii=False, indent=4)

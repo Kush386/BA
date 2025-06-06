@@ -37,16 +37,6 @@ prompt_templates:
     Antworte **ausschliesslich** im folgenden Format:
     Mietpreis: <ZAHL>
 
-
-prompt_templates_class:
-  instruction_class: |
-    Klassifiziere anhand der gegebenen Attribute die monatliche Miete (in CHF) der folgenden Wohnung in der Schweiz.
-    Antworte auschliesslich mit der Klassennummer – keinen Text und keine Formatierung.
-  
-  instruction_lampo: |
-    Gegeben sind zwei Wohnungsbeschreibungen.
-    Entscheide anhand der gegebenen Attribute welche Wohnung teurer ist – Antworte ausschliesslich mit A oder B.
-
 # -----------------------------------------------------------------------------------------------------
 # PARAMETER ANPASSEN
 # -----------------------------------------------------------------------------------------------------

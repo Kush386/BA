@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+price_estimate_weighted_interp,0.11,664.99,640527.36,800.33,36.51,762.08,-244.46,664.99,-16.26,36.51
+price_estimate_unweighted,0.19,584.1,579494.4,761.25,29.67,695.24,310.05,584.1,17.02,29.67
+price_estimate_exact,0.38,512.49,446198.97,667.98,26.28,665.22,60.67,512.49,2.8,26.28

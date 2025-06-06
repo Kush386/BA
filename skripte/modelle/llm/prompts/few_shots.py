@@ -77,7 +77,7 @@ def main():
         config = yaml.safe_load(file)
         # Pfade einlesen
         json_file_path = config["prompts"]["abc_einteilung"]
-        csv_file_path = config["data"]["bereinigt"]
+        csv_file_path = config["data"]["bereinigt_20250529"]
         out_put_path = config["output"]["few_shots"]
 
     df = load_and_process_data(json_file_path, csv_file_path)
@@ -111,11 +111,11 @@ def main():
         nbr_indices,
         distances,
         out_put_path,
-        "embedding_fewshots_with_distance.json"
+        "20250529_embedding_fewshots_with_distance.json"
     )
 
     print(nbr_indices)
-    build_and_save_results(df_test, df_train, nbr_indices, out_put_path, "embedding_fewshots.json")
+    build_and_save_results(df_test, df_train, nbr_indices, out_put_path, "20250529_embedding_fewshots.json")
 
     # --------------------------------------------------------------
     # Random
@@ -123,7 +123,7 @@ def main():
     random_indices = create_random_indices(df_train, df_test, few_shot_size, seed=42)
 
     print(random_indices)
-    build_and_save_results(df_test, df_train, random_indices, out_put_path, "random_fewshots.json")
+    build_and_save_results(df_test, df_train, random_indices, out_put_path, "20250529_random_fewshots.json")
 
     # --------------------------------------------------------------
     # Distanz
@@ -131,7 +131,7 @@ def main():
     latlon_indices = create_latlon_indices(df_train, df_test, few_shot_size)
 
     print(latlon_indices)
-    build_and_save_results(df_test, df_train, latlon_indices, out_put_path, "distance_fewshots.json")
+    build_and_save_results(df_test, df_train, latlon_indices, out_put_path, "20250529_distance_fewshots.json")
 
 
 if __name__ == "__main__":

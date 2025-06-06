@@ -1,0 +1,3 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+mean,0.5,388.74,360625.31,600.52,19.43,600.26,-17.62,388.74,6.63,19.43
+median,0.49,392.06,367255.65,606.02,19.53,605.59,-22.76,392.06,6.39,19.53

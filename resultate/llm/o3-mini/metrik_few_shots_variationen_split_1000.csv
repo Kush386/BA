@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+response_random,0.34,457.41,475419.16,689.51,23.05,685.61,-73.24,457.41,-0.99,23.05
+response_distanz,0.7,288.36,218761.15,467.72,14.71,467.7,3.98,288.36,0.7,14.71
+response_embedding,0.72,275.59,203000.1,450.56,13.91,450.36,-13.1,275.59,-0.01,13.91

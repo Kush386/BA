@@ -134,6 +134,7 @@ def main():
         config = yaml.safe_load(file)
 
     # Prompt Anleitung & Modelkonfigurationen
+    env_path = config["env"]
     models_config = config["models"]
     instruction_zero = config["prompt_templates"]["instruction_zero"]
     instruction_few = config["prompt_templates"]["instruction_few"]
@@ -146,10 +147,16 @@ def main():
     few_shot_variation = config["few_shot_variation"]
     few_shot_length = config["few_shot_length"] 
     # Pfade
-    path_abc_json = config["prompts"]["abc_json"]
-    few_shot_path = config["prompts"]["few_shots"]
-    env_path = config["env"]
-    path_bereinigt = config["data"]["bereinigt"]
+    # path_abc_json = config["prompts"]["abc_json"]
+    # few_shot_path = config["prompts"]["few_shots"]
+    # path_bereinigt = config["data"]["bereinigt"]
+
+    # Version mit mehr Daten
+    path_abc_json = config["prompts"]["abc_json_20250529"]
+    few_shot_path = config["prompts"]["few_shots_20250529"]
+    path_bereinigt = config["data"]["bereinigt_20250529"]
+
+
     output_response_path = config["output"]["response_path"]
     output_logging_path = config["output"]["logging_path"]
 

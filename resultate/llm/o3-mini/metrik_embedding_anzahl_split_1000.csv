@@ -1,0 +1,4 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+response_embedding_3,0.65,304.52,251900.15,501.9,15.15,501.88,-4.28,304.52,1.13,15.15
+response_embedding_5,0.66,296.28,247435.02,497.43,14.56,497.39,-6.05,296.28,0.96,14.56
+response_embedding_10,0.69,286.0,221856.5,471.02,14.18,470.27,-26.48,286.0,-0.06,14.18

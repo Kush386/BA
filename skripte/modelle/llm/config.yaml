@@ -5,14 +5,20 @@
 # -----------------------------------------------------------------------------------------------------
 data:
   bereinigt: "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
+  bereinigt_20250529: "data/bereinigte_daten/immobilien/20250529_alle_immo_angereichert.csv"
 
 prompts:
   abc_einteilung: "data/meta_daten/abc_einteilung_shap.json"
   abc_json: "skripte/modelle/llm/prompts/prompt_templates/abc_wohnungen.json"
+  abc_json_20250529: skripte/modelle/llm/prompts/prompt_templates/2025052_abc_wohnungen.json
   few_shots:
     random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
     distanz: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
     embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
+  few_shots_20250529:
+    random: "skripte/modelle/llm/prompts/prompt_templates/20250529_random_fewshots.json"
+    distanz: "skripte/modelle/llm/prompts/prompt_templates/20250529_distance_fewshots.json"
+    embedding:  "skripte/modelle/llm/prompts/prompt_templates/20250529_embedding_fewshots.json"
   lampo:
     base_results: "data/immobilienschätzungen/llm/gpt-4o-mini/embedding_abc_5.csv"
     class_repr: "skripte/modelle/llm/prompts/prompt_templates/class_repr_lampo.csv"
@@ -74,7 +80,7 @@ active_variation: few_shots_variationen    # Paramter der zwischen Experiment ab
 abc_variante: abc                          # abc Variation, die für fewshots genutzt wird
 few_shot_variation: embedding              # wenn none, werden alle 3 fewshots varianten durchgführt
 few_shot_length: 5                         # fewshot länge
-method: regression                         # regression oder klassfikation oder lampo
+method: '20250529'                         # regression oder klassfikation oder lampo
 split: split_5000                          # split_5000 oder split_1000
 
 

@@ -5,12 +5,19 @@
 # -----------------------------------------------------------------------------------------------------
 data:
   bereinigt: "data/bereinigte_daten/immobilien/alle_immo_angereichert.csv"
+  bereinigt_20250529: "data/bereinigte_daten/immobilien/20250529_alle_immo_angereichert.csv"
   embedding:  "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots.json"
   distance: "skripte/modelle/llm/prompts/prompt_templates/distance_fewshots.json"
   random: "skripte/modelle/llm/prompts/prompt_templates/random_fewshots.json"
   embedding_with_distance: "skripte/modelle/llm/prompts/prompt_templates/embedding_fewshots_with_distance.json"
+  embedding_20250529:  "skripte/modelle/llm/prompts/prompt_templates/20250529_embedding_fewshots.json"
+  distance_20250529: "skripte/modelle/llm/prompts/prompt_templates/20250529_distance_fewshots.json"
+  random_20250529: "skripte/modelle/llm/prompts/prompt_templates/20250529_random_fewshots.json"
+  embedding_with_distance_20250529: "skripte/modelle/llm/prompts/prompt_templates/20250529_embedding_fewshots_with_distance.json"
 output:
-  results_path: "data/immobilienschätzungen/brute_force_nearest_neighbor_l2/knn_predictions.csv"  
+  results_path: "data/immobilienschätzungen/brute_force_nearest_neighbor_l2/knn_predictions.csv"
+  results_path_20250529: "data/immobilienschätzungen/brute_force_nearest_neighbor_l2/20250529_knn_predictions.csv"   
+  plots: "resultate/nearest_neighbor/plots" 
 
 
 

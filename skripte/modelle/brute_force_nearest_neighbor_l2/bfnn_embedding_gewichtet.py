@@ -68,7 +68,17 @@ def main() -> None:
 
     csv_path = cfg["data"]["bereinigt"]
     emb_json = cfg["data"]["embedding_with_distance"]
-    results_csv = cfg["output"]["results_path"]
+
+    """
+    csv_path = cfg["data"]["bereinigt_20250529"]
+    emb_json = cfg["data"]["embedding_with_distance_20250529"]
+    """
+
+    results_csv = cfg["output"]["results_path_20250529"]
+    # Speicherort für Plot (aus Config)
+    plot_dir = Path(cfg["output"]["plots"])
+    plot_dir.mkdir(parents=True, exist_ok=True)  # Falls nicht vorhanden, erstellen
+    plot_path = plot_dir / "mae_plot_embedding_gewichtet.png"
 
     # Load base data
     df = pd.read_csv(csv_path)
@@ -150,10 +160,10 @@ def main() -> None:
 
     plt.figure(figsize=(10, 6))
     style_map = {
-        "pred_mean":   ("-",  "Mean"),
-        "pred_median": ("-", "Median"),
-        "pred_wmean":  ("-", "Mean gewichtet"),
-        "pred_wmedian":("-",  "Median gewichtet"),
+        "pred_mean":   ("-",  "Mean Embedding"),
+        "pred_median": ("-", "Median Embedding"),
+        "pred_wmean":  ("-", "Mean Embedding gewichtet"),
+        "pred_wmedian":("-",  "Median Embedding gewichtet"),
     }
     for col, (ls, label) in style_map.items():
         plt.plot(mae_df["k"], mae_df[col], linestyle=ls, marker="o", label=label)
@@ -175,7 +185,8 @@ def main() -> None:
     plt.tight_layout()
 
     # Bild als PNG speichern
-    plt.savefig("mse_plot.png", dpi=300, bbox_inches="tight")
+    plt.savefig(plot_path, dpi=300, bbox_inches="tight")
+    print(f"MAE-Plot gespeichert unter: {plot_path.resolve()}")
 
     plt.show()
 

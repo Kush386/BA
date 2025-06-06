@@ -56,12 +56,7 @@ def call_gemma(model, tokenizer, prompt: str) -> str:
     gen_ids = model.generate(
         **inputs,
         do_sample=True,
-        # top_p=0.9,         # nucleus sampling
-        # top_k=0,           # deaktiviert Top-k
-        # temperature=0.1,   # leicht weicher, keine Randomness
         pad_token_id=tokenizer.eos_token_id,
-        # num_beams=1
-        # max_new_tokens=10  # Maximal 10 neue Tokens generieren
     )
 
     output = tokenizer.decode(gen_ids[0][input_len:], skip_special_tokens=True).strip()
