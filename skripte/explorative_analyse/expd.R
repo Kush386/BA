@@ -405,22 +405,22 @@ table(immo$split_100)
 ################################################################################
 
 # Mittelwert und Median (Train)
-immo_train <- subset(immo, split_1000 == "train")
+immo_train <- subset(immo, split_5000 == "train")
 cat("Median (train):", median(immo_train$preis, na.rm = TRUE), "\n")
 cat("Mittelwert (train):", mean(immo_train$preis, na.rm = TRUE), "\n")
 
 
 # Anzahl der Einträge pro Kanton (Train vs Test)
 levels_kantone <- sort(unique(immo$kanton))
-tabelle_train <- table(factor(immo$kanton[immo$split_1000 == "train"], levels = levels_kantone))
-tabelle_test <- table(factor(immo$kanton[immo$split_1000 == "test"], levels = levels_kantone))
+tabelle_train <- table(factor(immo$kanton[immo$split_5000 == "train"], levels = levels_kantone))
+tabelle_test <- table(factor(immo$kanton[immo$split_5000 == "test"], levels = levels_kantone))
 kombinierte_tabelle <- cbind(Train = tabelle_train, Test = tabelle_test)
 print(kombinierte_tabelle)
 
 # Anzahl der Einträge nach Typologie_9 (Train vs Test)
 levels_typo <- sort(unique(immo$typologie_9))
-tabelle_train <- table(factor(immo$typologie_9[immo$split_1000 == "train"], levels = levels_typo))
-tabelle_test <- table(factor(immo$typologie_9[immo$split_1000 == "test"], levels = levels_typo))
+tabelle_train <- table(factor(immo$typologie_9[immo$split_5000 == "train"], levels = levels_typo))
+tabelle_test <- table(factor(immo$typologie_9[immo$split_5000 == "test"], levels = levels_typo))
 kombinierte_tabelle <- cbind(Train = tabelle_train, Test = tabelle_test)
 print(kombinierte_tabelle)
 

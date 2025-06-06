@@ -1,0 +1,2 @@
+Prompt,R2,MAE,MSE,RMSE,MAPE,Std_Error,Mean_Signed_Error,Mean_Absolute_Error,Mean_Signed_Percent_Error,Mean_Absolute_Percent_Error
+response_abc,0.56,353.09,316360.08,562.46,16.22,532.33,-181.6,353.09,-6.51,16.22

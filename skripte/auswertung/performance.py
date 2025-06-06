@@ -209,7 +209,7 @@ def compute_meta_model(result_files, df_immo_subset, selected_features, weight_t
         cols = pred_cols + ['preis']
         df_joined[cols] = df_joined[cols].apply(pd.to_numeric, errors='coerce')
         df_joined = df_joined.dropna(subset=cols)
-        if df_joined.shape[0] != 5000:
+        if df_joined.shape[0] != 1000:
             continue
 
         folder = os.path.basename(os.path.dirname(file_path))
@@ -397,6 +397,52 @@ def build_error_overview(
     df_top.to_excel(out_path, index=False)
     print(f"[build_error_overview] Excel gespeichert unter: {out_path}")
 
+def plot_wohnungsanzahl_pro_kanton(df_immo: pd.DataFrame):
+    """
+    Zeigt eine Choroplethenkarte der Schweiz, wobei die Farbintensität
+    der Anzahl der Wohnungen pro Kanton entspricht.
+    """
+    import matplotlib.pyplot as plt
+    import geopandas as gpd
+
+    # Anzahl Wohnungen pro Kanton berechnen
+    canton_counts = df_immo['kanton'].value_counts().reset_index()
+    canton_counts.columns = ['kanton', 'anzahl_wohnungen']
+
+    # Shapefile laden
+    gdf = gpd.read_file(config.CANTON_SHAPEFILE)
+
+    # Kanton-Namen zu Kürzeln mappen (wie in deinen bisherigen Plots)
+    mapping = {
+        'Zürich': 'zh', 'Bern': 'be', 'Luzern': 'lu', 'Uri': 'ur', 'Schwyz': 'sz',
+        'Obwalden': 'ow', 'Nidwalden': 'nw', 'Glarus': 'gl', 'Zug': 'zg',
+        'Fribourg': 'fr', 'Solothurn': 'so', 'Basel-Stadt': 'bs', 'Basel-Landschaft': 'bl',
+        'Schaffhausen': 'sh', 'Appenzell Ausserrhoden': 'ar', 'Appenzell Innerrhoden': 'ai',
+        'St. Gallen': 'sg', 'Graubünden': 'gr', 'Aargau': 'ag', 'Thurgau': 'tg',
+        'Ticino': 'ti', 'Vaud': 'vd', 'Valais': 'vs', 'Neuchâtel': 'ne',
+        'Genève': 'ge', 'Jura': 'ju'
+    }
+    gdf['kantonskuerzel'] = gdf['NAME'].map(mapping)
+
+    # Mergen: Anzahl Wohnungen pro Kanton
+    merged = gdf.merge(canton_counts, left_on='kantonskuerzel', right_on='kanton', how='left')
+
+    # Plot
+    fig, ax = plt.subplots(figsize=(8, 6))
+    merged.plot(
+        column='anzahl_wohnungen',
+        ax=ax,
+        cmap='Blues',
+        edgecolor='white',
+        linewidth=0.5,
+        legend=True,
+        legend_kwds={'label': "Anzahl Wohnungen", 'shrink': 0.6},
+        missing_kwds={'color': 'lightgrey'}
+    )
+    ax.axis('off')
+    plt.tight_layout()
+    plt.show()
+
 def main():
     os.makedirs(config.META_MODEL_OUTPUT, exist_ok=True)
     df_immo = pd.read_csv(config.IN_IMMO_PATH)
@@ -454,18 +500,22 @@ def main():
 
     # Meta-Modell-Funktion aufrufen
     selected_features = [
-    'xgboost_abc',
-    'faiss_k5_mean',
+    'xgboost_prediction_abc_meta',
     'faiss_k10_weighted_mean',
-    'gpt-4o-mini_mean'
+    'gpt-4o-mini_mean_meta',
+    'gpt-4o-mini_response_distanz',
     ]
 
     compute_meta_model(
         result_files=result_files,
         df_immo_subset=df_immo[['surrogate_id', 'preis']],
         selected_features=selected_features,
-        weight_threshold=0.1
+        weight_threshold=0.01
     )
+
+    # Anzahl Wohunugen pro Kanton
+    plot_wohnungsanzahl_pro_kanton(df_immo)
+
 
 
 if __name__ == "__main__":
